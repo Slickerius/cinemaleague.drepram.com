@@ -39,6 +39,16 @@ type RematchProposal = { mode: GameMode; yourMode: GameMode | null; opponentMode
 
 const countryChoices = countries.map((item) => item.name.common).sort((a, b) => a.localeCompare(b));
 const countryCodes = new Map(countries.map((item) => [item.name.common, item.cca2.toLowerCase()]));
+const canonicalHost = "cinemaleague.drepram.com";
+const legacyHosts = new Set(["cinenations.drepram.com", "cl.drepram.com"]);
+const migrationHashPrefix = "#cinema-league-migrate=";
+const transferableLocalStorageKeys = [
+  "cinenations-device-id",
+  "cinenations-country",
+  "cinenations-country-manual",
+  "cinenations-sound-effects",
+  "cinenations-music-v3",
+];
 const historicalFlagCodes: Record<string, string> = {
   "East Germany": "de",
   "West Germany": "de",
@@ -81,7 +91,7 @@ function RoundReviewCard({ review, youCountry, opponentCountry }: { review: Roun
   );
 }
 
-export default function CineNations() {
+export default function CinemaLeague() {
   const [mode, setMode] = useState<GameMode>("mixed");
   const [country, setCountry] = useState("");
   const [countryIsManual, setCountryIsManual] = useState(false);
@@ -181,6 +191,32 @@ export default function CineNations() {
   }, [playAudioClip]);
 
   useEffect(() => {
+    const hostname = window.location.hostname.toLowerCase();
+    if (legacyHosts.has(hostname)) {
+      const data = Object.fromEntries(transferableLocalStorageKeys
+        .map((key) => [key, window.localStorage.getItem(key)] as const)
+        .filter((entry): entry is readonly [string, string] => entry[1] !== null));
+      const target = new URL(window.location.href);
+      target.hostname = canonicalHost;
+      target.hash = `cinema-league-migrate=${encodeURIComponent(JSON.stringify(data))}`;
+      window.location.replace(target.toString());
+      return;
+    }
+    if (hostname === canonicalHost && window.location.hash.startsWith(migrationHashPrefix)) {
+      try {
+        const data = JSON.parse(decodeURIComponent(window.location.hash.slice(migrationHashPrefix.length))) as Record<string, unknown>;
+        for (const key of transferableLocalStorageKeys) {
+          if (typeof data[key] === "string") window.localStorage.setItem(key, data[key]);
+        }
+      } catch {
+        // Ignore malformed transfer data and let the normal first-visit setup run.
+      }
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (legacyHosts.has(window.location.hostname.toLowerCase())) return;
     const saved = window.localStorage.getItem("cinenations-country");
     const manuallyChosen = window.localStorage.getItem("cinenations-country-manual") === "true";
     if (saved && manuallyChosen && countryChoices.includes(saved)) {
@@ -200,6 +236,7 @@ export default function CineNations() {
   }, []);
 
   useEffect(() => {
+    if (legacyHosts.has(window.location.hostname.toLowerCase())) return;
     const storedEffects = window.localStorage.getItem("cinenations-sound-effects");
     const storedMusic = window.localStorage.getItem("cinenations-music-v3");
     if (storedEffects !== null) setSoundEffectsEnabled(storedEffects === "true");
@@ -748,10 +785,10 @@ export default function CineNations() {
   };
 
   const shareInvite = async () => {
-    const text = "Join my CineNations friend match.";
+    const text = "Join my Cinema League friend match.";
     if (navigator.share) {
       try {
-        await navigator.share({ title: "CineNations friend match", text, url: friendInviteLink });
+        await navigator.share({ title: "Cinema League friend match", text, url: friendInviteLink });
         trackAnalytics("friend_invite_shared", { destination: "system_share" });
         return;
       } catch (error) {
@@ -768,7 +805,7 @@ export default function CineNations() {
     const message = `I just put ${country}'s film knowledge to the test 🎬 ${shareScoreline}. Can your country do better?`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "CineNations match result", text: message, url: window.location.origin });
+        await navigator.share({ title: "Cinema League match result", text: message, url: window.location.origin });
         trackAnalytics("result_shared", { destination: "system_share" });
         return;
       } catch (error) {
@@ -995,9 +1032,9 @@ export default function CineNations() {
       <audio ref={wrongSoundRef} src="/audio/answer-wrong.wav" preload="auto" aria-hidden="true" tabIndex={-1} />
       <audio ref={matchWinSoundRef} src="/audio/match-win.wav" preload="auto" aria-hidden="true" tabIndex={-1} />
       <header className="topbar">
-        <a className="brand" href="#top" onClick={replay} aria-label="CineNations home">
+        <a className="brand" href="#top" onClick={replay} aria-label="Cinema League home">
           <BrandMark />
-          <span>CineNations</span>
+          <span>Cinema League</span>
         </a>
         <nav className={mobileNavOpen ? "mobile-nav-open" : ""} aria-label="Main navigation">
           {screen === "home" ? <><a href="#modes" onClick={() => setMobileNavOpen(false)}>Trivia</a><a href="#device-stats" onClick={() => setMobileNavOpen(false)}>Your stats</a><a href="#table" onClick={() => setMobileNavOpen(false)}>Country table</a></> : <a href="#top" onClick={(event) => { event.preventDefault(); setMobileNavOpen(false); void replay(); }}>Home</a>}
@@ -1055,7 +1092,7 @@ export default function CineNations() {
 
           <section className="table-section" id="table">
             <div className="content-width table-layout">
-              <div className="table-intro"><span className="eyebrow dark-eyebrow">COUNTRY TABLE</span><h2>Every frame<br />counts at home.</h2><p>{apiBase ? `Country Elo for ${selectedMode.name}.` : "Country ratings appear when the VPS match service is connected."}</p></div>
+              <div className="table-intro"><h2>Country rankings</h2><p>{apiBase ? `${selectedMode.name} · Ranked by Elo` : "Rankings appear after the first match between countries."}</p></div>
               <div className="empty-table">
                 <div className="empty-table-head"><span>COUNTRY</span><span>RATING</span><span>GAMES</span></div>
                 {displayedCountryLeaderboard.map((entry) => <div className="empty-table-row" key={entry.id}><span><b>{String(entry.rank).padStart(2, "0")}</b><strong><CountryFlag country={entry.country} className="leaderboard-country-flag" />{entry.country}</strong></span><span>{entry.rating}</span><span>{entry.games}</span></div>)}
@@ -1153,7 +1190,7 @@ export default function CineNations() {
       {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
 
       <footer className="site-footer">
-        <div className="footer-brand"><BrandMark /><span>CineNations</span></div>
+        <div className="footer-brand"><BrandMark /><span>Cinema League</span></div>
         <p>Film data and backdrops are provided by TMDB.<br />This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
         <nav className="footer-links" aria-label="Contact and legal">
           <a href="mailto:contact@drepram.com">Contact</a>

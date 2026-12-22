@@ -3,18 +3,18 @@ import LegalPage from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Terms of use",
-  description: "Terms for playing CineNations, ranked matches, friend invites, and country ratings.",
+  description: "Terms for playing Cinema League, ranked matches, friend invites, and country ratings.",
 };
 
 export default function TermsOfUsePage() {
   return <LegalPage
     title="Terms of use"
-    introduction="These terms apply when you use CineNations. By playing, you agree to use the service fairly and follow these rules."
+    introduction="These terms apply when you use Cinema League. By playing, you agree to use the service fairly and follow these rules."
     sections={[
       {
-        heading: "Playing CineNations",
+        heading: "Playing Cinema League",
         paragraphs: [
-          "CineNations is a five-question film quiz. You can play without registering or signing in. A guest player is identified by a random ID stored in the browser; it is not an account and does not provide cross-device recovery.",
+          "Cinema League is a five-question film quiz. You can play without registering or signing in. A guest player is identified by a random ID stored in the browser; it is not an account and does not provide cross-device recovery.",
           "The available modes are A Bit of Everything, Hidden Gems, Name That Film, Who Directed It?, Where's It From?, and When Was It Made? Hidden Gems uses catalogue audience-size data to select less familiar films. Match availability and opponents can vary; public matchmaking may pair you with a bot opponent.",
         ],
       },

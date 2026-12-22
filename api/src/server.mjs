@@ -15,6 +15,7 @@ import { releaseLock, tryTakeToken } from "./redis-ops.mjs";
 import { createMatchAtomically, lockPlayers } from "./match-creation.mjs";
 import { rematchModesMatch, voteRematchMode } from "./rematch-policy.mjs";
 import { countryFromIsoCode, countryNames } from "./countries.mjs";
+import { canonicalRedirectForRequest } from "./domain-routing.mjs";
 
 const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 24 * 1024 });
 const pool = new Pool({ connectionString: config.databaseUrl, max: Number(process.env.PG_POOL_SIZE ?? 10), idleTimeoutMillis: 30000 });
@@ -35,6 +36,8 @@ await app.register(cors, {
 });
 
 app.addHook("onRequest", async (request, reply) => {
+  const redirectLocation = canonicalRedirectForRequest(request.headers.host, request.url);
+  if (redirectLocation) return reply.code(308).header("Location", redirectLocation).send();
   if (request.url === "/health") return;
   try {
     const deviceId = request.headers["x-device-id"];
@@ -452,7 +455,7 @@ app.setErrorHandler((error, request, reply) => {
 
 app.get("/health", async () => {
   await Promise.all([pool.query("SELECT 1"), redis.ping()]);
-  return { ok: true, service: "cinenations-api" };
+  return { ok: true, service: "cinema-league-api" };
 });
 
 app.get("/api/films", async (_request, reply) => reply.header("Cache-Control", "no-store").code(404).send({ error: "not_found" }));
@@ -841,7 +844,7 @@ app.setNotFoundHandler(async (request, reply) => {
     const upstreamUrl = new URL(request.raw.url ?? "/", config.frontendOrigin);
     const upstream = await fetch(upstreamUrl, {
       method: request.method,
-      headers: { accept: request.headers.accept ?? "*/*", "user-agent": "CineNations/1.0" },
+      headers: { accept: request.headers.accept ?? "*/*", "user-agent": "CinemaLeague/1.0" },
       signal: AbortSignal.timeout(15000),
     });
     for (const header of ["content-type", "cache-control", "etag", "last-modified"]) {
@@ -861,7 +864,7 @@ app.addHook("onClose", async () => {
 });
 
 await app.listen({ host: config.host, port: config.port });
-app.log.info({ port: config.port }, "CineNations API started");
+app.log.info({ port: config.port }, "Cinema League API started");
 
 const sweep = setInterval(async () => {
   try {

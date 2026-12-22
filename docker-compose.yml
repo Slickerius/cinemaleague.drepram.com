@@ -38,7 +38,7 @@ services:
       REDIS_URL: redis://redis:6379
       READ_ACCESS_TOKEN: ${READ_ACCESS_TOKEN:-}
       KEY: ${KEY:-}
-      APP_ORIGINS: ${APP_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:8788,https://cinema-nations.pages.dev}
+      APP_ORIGINS: ${APP_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:8788,https://cinema-nations.pages.dev,https://cinemaleague.drepram.com,https://cinenations.drepram.com,https://cl.drepram.com}
       TMDB_RATE_PER_SECOND: ${TMDB_RATE_PER_SECOND:-4}
       TMDB_BURST: ${TMDB_BURST:-10}
     ports:

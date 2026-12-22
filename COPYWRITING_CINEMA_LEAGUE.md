@@ -1,11 +1,11 @@
-# CineNations copy inventory
+# Cinema League copy inventory
 
-Compiled from the current CineNations UI, API responses, page metadata, and project documentation on 2026-12-22. Static copy is quoted verbatim where practical. Dynamic values are shown in square brackets. Film titles and answer choices are generated catalogue content, not UI copy, so they are not enumerated here.
+Compiled from the current Cinema League UI, API responses, page metadata, and project documentation on 2026-12-22. Static copy is quoted verbatim where practical. Dynamic values are shown in square brackets. Film titles and answer choices are generated catalogue content, not UI copy, so they are not enumerated here.
 
 ## Brand and navigation
 
-- Brand: `CineNations`
-- Brand link accessible name: `CineNations home`
+- Brand: `Cinema League`
+- Brand link accessible name: `Cinema League home`
 - Desktop home navigation: `Trivia`, `Your stats`, `Country table`
 - In-match, queue, and result navigation: `Home`
 - Mobile menu accessible names: `Open navigation`, `Close navigation`
@@ -65,7 +65,7 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 - Queue cancel action: `Cancel search`
 - Invite toast: `Invite link copied.`
 - Invite fallback toast: `Invite created. Use the link below to share it.`
-- Invite share text: `Join my CineNations friend match.`
+- Invite share text: `Join my Cinema League friend match.`
 
 ## Match screen
 
@@ -108,7 +108,7 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 - X loss hook: `[Rival flag] [Rival country] just edged out [your flag] [your country] in a cinema showdown.`
 - X draw hook: `[Your flag] [Your country] and [rival flag] [rival country] couldn't be separated in a cinema showdown.`
 - X share template: `🎬 [result hook] [scoreline]. Think your country can do better?`
-- Share destination: `https://cinenations.drepram.com`
+- Share destination: `https://cinemaleague.drepram.com`
 
 ## Notices and errors
 
@@ -139,12 +139,12 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 - Footer: `Film data and backdrops are provided by TMDB.`
 - Footer: `This product uses the TMDB API but is not endorsed or certified by TMDB.`
 - Footer link: `About TMDB ↗`
-- Page title: `CineNations — Which country knows cinema best?`
-- Page description: `Five film frames. One rival. Every answer counts. Play a live worldwide cinema duel and help your country climb the CineNations rankings.`
+- Page title: `Cinema League — Which country knows cinema best?`
+- Page description: `Five film frames. One rival. Every answer counts. Play a live worldwide cinema duel and help your country climb the Cinema League rankings.`
 - Open Graph description: `Five film frames. One rival. Every answer counts. Play a live worldwide cinema duel.`
 - Twitter description: `Five film frames. One rival. Every answer counts.`
 - OG image headline: `Which country knows cinema best?`
-- OG image URL: `CINENATIONS.DREPRAM.COM`
+- OG image URL: `CINEMALEAGUE.DREPRAM.COM`
 
 ## Project README copy
 

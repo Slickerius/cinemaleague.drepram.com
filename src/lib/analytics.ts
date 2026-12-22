@@ -26,5 +26,5 @@ export function initializeAnalytics() {
 
 export function trackAnalytics(event: string, properties: AnalyticsProperties = {}) {
   if (!initializedKey) return;
-  posthog.capture(event, { app: "cinenations", ...properties });
+  posthog.capture(event, { app: "cinema-league", ...properties });
 }

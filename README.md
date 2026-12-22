@@ -1,4 +1,4 @@
-# CineNations
+# Cinema League
 
 A responsive cinema-recognition game. The client can use the VPS API for device guest sessions, matchmaking, ratings and leaderboards. The API uses PostgreSQL for durable match/rating data and Redis for the TMDB cache, rate limiting, matchmaking queue, and leaderboard indexes.
 
@@ -53,4 +53,4 @@ fnm exec --using=22 pnpm deploy:pages
 
 Rebuild and redeploy after changing the catalogue or TMDB credentials. Never include `.env` in the uploaded `out/` directory.
 
-The VPS serves both from `https://cinenations.drepram.com`: Fastify handles `/v1/*` and `/health`, and forwards other GET/HEAD requests to `cinema-nations.pages.dev`. The Nginx routing template is also staged at `/home/andre/cinenations/cinenations-api.nginx.conf` for a future privileged Nginx reload.
+The canonical site is `https://cinemaleague.drepram.com`, attached to the `cinema-nations` Pages project. Pages Functions proxy `/v1/*` and `/health` to the VPS API at `cinenations.drepram.com`. The old site hostname redirects to the canonical domain, and `cl.drepram.com` redirects in Pages middleware.

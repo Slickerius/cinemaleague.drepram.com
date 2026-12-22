@@ -1,8 +1,8 @@
-# CineNations product notes
+# Cinema League product notes
 
 ## Landing page
 
-The landing screen follows the compact quiz-page information order documented in `USER_FLOW.md`: brand and guest status, trivia choices, country identity, primary match action, local stats, country table, and film catalogue. It uses a deep green field with warm yellow actions and outlined mode controls. CineNations keeps its own name, copy, assets, and visual details.
+The landing screen follows the compact quiz-page information order documented in `USER_FLOW.md`: brand and guest status, trivia choices, country identity, primary match action, local stats, country table, and film catalogue. It uses a deep green field with warm yellow actions and outlined mode controls. Cinema League keeps its own name, copy, assets, and visual details.
 
 ## Guest identity
 

@@ -70,6 +70,6 @@ Guest landing offers play without an account. A profile promotion offers stats a
 
 Use a small number of clear screens: landing, queue, match, result, friend-lobby, and country ranking. Keep URL/deep-link semantics for friend invitations, but let the server validate room state. Use browser history to make leave/refresh outcomes explicit. Localize labels and country naming without copying existing copy/art.
 
-## CineNations guest flow
+## Cinema League guest flow
 
-CineNations uses no Google sign-in, email form, or third-party identity provider. It creates a random UUID in local storage, labels the player as a guest, and keeps the ranked profile on that browser. This UUID does not authorize server actions and is not synced between devices. Six play modes use four question types: film, director, production country, and decade. A Bit of Everything and Hidden Gems combine those question types; Hidden Gems selects from the lower-audience tail of the catalogue. The private server catalogue combines a balanced TMDB pool with mapped Letterboxd films and deduplicates shared TMDB IDs.
+Cinema League uses no Google sign-in, email form, or third-party identity provider. It creates a random UUID in local storage, labels the player as a guest, and keeps the ranked profile on that browser. This UUID does not authorize server actions and is not synced between devices. Six play modes use four question types: film, director, production country, and decade. A Bit of Everything and Hidden Gems combine those question types; Hidden Gems selects from the lower-audience tail of the catalogue. The private server catalogue combines a balanced TMDB pool with mapped Letterboxd films and deduplicates shared TMDB IDs.

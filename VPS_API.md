@@ -1,4 +1,4 @@
-# CineNations VPS API
+# Cinema League VPS API
 
 ## Service layout
 
@@ -110,7 +110,7 @@ The example ID is for local testing only. Redis and PostgreSQL are not exposed o
 
 The local Compose stack includes its own PostgreSQL and an AOF-enabled Redis. The VPS already runs PostgreSQL and PM2, so it uses a dedicated `cinenations` database there and the system Redis service bound to loopback. PostgreSQL is durable truth. Redis holds disposable caches, queue entries, and rebuildable leaderboard indexes. Set `DATABASE_URL`, `REDIS_URL=redis://127.0.0.1:6379`, TMDB credentials, and `APP_ORIGINS` in the project `.env`, with mode `0600`.
 
-The Nginx example is `api/deploy/cinenations-api.nginx.conf` for `cinenations.drepram.com`. The service is deployed there behind Nginx and TLS. PM2 runs one API process on loopback port 4100. Redis and the dedicated `cinenations` database run on the same VPS. Redis and PostgreSQL are not publicly exposed. The VPS Redis is 6.0.16, so the leaderboard uses `ZREVRANGE WITHSCORES` rather than the Redis 6.2-only `ZRANGE REV` option. The live same-host setup currently uses the existing Nginx catch-all to Fastify; Fastify handles API routes and forwards other GET/HEAD requests to `https://cinema-nations.pages.dev`. The explicit Nginx routing config is staged at `/home/andre/cinenations/cinenations-api.nginx.conf` for a future privileged reload.
+The API remains on the VPS at `https://cinenations.drepram.com`; Fastify permanently redirects non-API requests to the canonical site and keeps `/v1/*` available for existing clients. The `cinema-nations` Pages project serves `https://cinemaleague.drepram.com` and uses Pages Functions to proxy API routes to the VPS. `cl.drepram.com` is attached to Pages and redirected by middleware. PM2 runs one API process on loopback port 4100. Redis and PostgreSQL remain private on the VPS.
 
 The VPS API is currently running under PM2 as `cinenations-api`. The project files and `.env` are staged under `/home/andre/cinenations`; the process binds to `127.0.0.1:4100`.
 
@@ -123,7 +123,7 @@ pm2 start ecosystem.config.cjs --only cinenations-bots --update-env
 pm2 save
 ```
 
-The frontend reads `NEXT_PUBLIC_API_BASE_URL=https://cinenations.drepram.com` at build time. The live frontend and API share this hostname. The VPS API forwards unrecognized GET/HEAD requests to the Pages frontend, allowing the existing Nginx catch-all to serve the site and static assets. Monitor Redis memory, catalogue refresh age, API 429s, queue wait time, match completion, rating settlement failures, and Redis leaderboard rebuilds. The Cloudflare TMDB secret is unused; the VPS service reads TMDB variables from its process environment.
+The frontend uses `https://cinemaleague.drepram.com` as its API base. Cloudflare Pages Functions proxy API calls to the VPS origin at `https://cinenations.drepram.com`. Monitor Redis memory, catalogue refresh age, API 429s, queue wait time, match completion, rating settlement failures, and Redis leaderboard rebuilds. The Cloudflare TMDB secret is unused; the VPS service reads TMDB variables from its process environment.
 
 ## Design references applied
 

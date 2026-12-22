@@ -1,5 +1,5 @@
-import CineNations from "@/components/cine-nations";
+import CinemaLeague from "@/components/cine-nations";
 
 export default function Home() {
-  return <CineNations />;
+  return <CinemaLeague />;
 }

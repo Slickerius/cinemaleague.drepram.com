@@ -1,5 +1,5 @@
 {
-  "name": "cinema-nations",
+  "name": "cinema-league",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -12,7 +12,7 @@
     "audit:production-countries": "node scripts/audit-production-countries.mjs",
     "sync:imdb-countries": "node scripts/sync-imdb-country-origins.mjs",
     "pages:dev": "wrangler pages dev out --ip 127.0.0.1 --port 8788",
-    "deploy:pages": "pnpm build && wrangler pages deploy out --project-name cinema-nations"
+    "deploy:pages": "pnpm build && wrangler pages deploy out --project-name cinema-nations --branch main"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.1",

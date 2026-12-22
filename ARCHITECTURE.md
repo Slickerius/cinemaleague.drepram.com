@@ -1,6 +1,6 @@
 # Proposed architecture for a comparable original application
 
-This proposal is intentionally independent of the investigated site's unknown implementation. Optimize for anonymous play, five-question matches, friend invites and country rankings. CineNations has no third-party sign-in.
+This proposal is intentionally independent of the investigated site's unknown implementation. Optimize for anonymous play, five-question matches, friend invites and country rankings. Cinema League has no third-party sign-in.
 
 ## Recommended stack
 

@@ -19,9 +19,9 @@ export default function LegalPage({
   return (
     <main className="legal-page-shell">
       <header className="legal-page-header">
-        <Link className="legal-brand" href="/" aria-label="CineNations home">
+        <Link className="legal-brand" href="/" aria-label="Cinema League home">
           <BrandMark />
-          <span>CineNations</span>
+          <span>Cinema League</span>
         </Link>
         <Link className="legal-home-link" href="/">Home</Link>
       </header>

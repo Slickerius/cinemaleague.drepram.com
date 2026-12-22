@@ -3,19 +3,19 @@ import LegalPage from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "How CineNations handles guest device identifiers, match data, ratings, and third-party services.",
+  description: "How Cinema League handles guest device identifiers, match data, ratings, and third-party services.",
 };
 
 export default function PrivacyPolicyPage() {
   return <LegalPage
     title="Privacy policy"
-    introduction="CineNations is a film-quiz game that you can play without creating an account. This policy explains what information the service uses to run matches, keep ratings, and protect the service."
+    introduction="Cinema League is a film-quiz game that you can play without creating an account. This policy explains what information the service uses to run matches, keep ratings, and protect the service."
     sections={[
       {
         heading: "No account or sign-in",
         paragraphs: [
-          "CineNations does not currently offer accounts, passwords, email sign-in, Google sign-in, public player profiles, chat, or follows. Your player identity is a random device ID stored in this browser’s local storage. It is a pseudonymous identifier, not an account or a secure credential.",
-          "If you clear this site’s local storage or use another browser/device, CineNations creates a different guest identity. Ratings and match history associated with the previous device ID do not transfer automatically. Clearing local storage does not delete records already held by the service.",
+          "Cinema League does not currently offer accounts, passwords, email sign-in, Google sign-in, public player profiles, chat, or follows. Your player identity is a random device ID stored in this browser’s local storage. It is a pseudonymous identifier, not an account or a secure credential.",
+          "If you clear this site’s local storage or use another browser/device, Cinema League creates a different guest identity. Ratings and match history associated with the previous device ID do not transfer automatically. Clearing local storage does not delete records already held by the service.",
         ],
       },
       {
@@ -37,8 +37,8 @@ export default function PrivacyPolicyPage() {
       {
         heading: "Browser storage and server logs",
         paragraphs: [
-          "The browser stores the guest device ID and country preference in local storage. CineNations does not use an account sign-in cookie.",
-          "When PostHog is configured, CineNations sends limited product events such as app opens, selected game mode, match starts/completions, answer submissions by round number, invite actions, and sharing. These events do not include the guest device ID, match ID, invite code, selected answer text, or country. PostHog uses a pseudonymous browser identifier to distinguish visitors and associate events from the same browser. Analytics respects the browser’s Do Not Track setting; automatic click capture and session recordings are disabled.",
+          "The browser stores the guest device ID and country preference in local storage. Cinema League does not use an account sign-in cookie.",
+          "When PostHog is configured, Cinema League sends limited product events such as app opens, selected game mode, match starts/completions, answer submissions by round number, invite actions, and sharing. These events do not include the guest device ID, match ID, invite code, selected answer text, or country. PostHog uses a pseudonymous browser identifier to distinguish visitors and associate events from the same browser. Analytics respects the browser’s Do Not Track setting; automatic click capture and session recordings are disabled.",
           "The API receives the device ID in a request header and stores its hash rather than the raw ID in the player database. The server and hosting infrastructure may process connection IP addresses and request metadata for rate limiting, security, reliability, and operational logs. These values are not shown as a public player profile.",
         ],
       },
@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
           "Cloudflare Pages serves the website. The game API and its PostgreSQL/Redis services run on a separate server.",
           "Google Tag Manager is loaded by the site. Tags configured in that container may collect page or event data and may use their own cookies or identifiers. The providers used by those tags handle data under their own privacy terms.",
           "PostHog provides product analytics when configured for the deployment. Its analytics service receives the event data described above and may store a pseudonymous browser identifier. PostHog’s handling of that data is subject to its privacy terms.",
-          "TMDB provides film metadata and images. Some film backdrop images are requested by your browser from TMDB’s image service, which receives the usual request information such as your IP address. CineNations is not endorsed or certified by TMDB.",
+          "TMDB provides film metadata and images. Some film backdrop images are requested by your browser from TMDB’s image service, which receives the usual request information such as your IP address. Cinema League is not endorsed or certified by TMDB.",
           "If you choose Share or Share to X, the result text and site link are passed to the system share target or X, as selected by you.",
         ],
       },
@@ -56,7 +56,7 @@ export default function PrivacyPolicyPage() {
         heading: "Retention and requests",
         paragraphs: [
           "Player ratings, country ratings, completed match records, and answer records are stored in the service database. There is no automatic deletion schedule or in-app account deletion control at this time. Temporary invite codes, matchmaking entries, and cached film data expire separately as described above.",
-          "For a privacy question or a request about records linked to your guest browser, contact contact@drepram.com or message @drepram on X at https://x.com/drepram. Because there is no account or email identity, we may need details such as the country, game mode, and approximate match date to locate a record. Do not send passwords or other sensitive information; CineNations does not ask for them.",
+          "For a privacy question or a request about records linked to your guest browser, contact contact@drepram.com or message @drepram on X at https://x.com/drepram. Because there is no account or email identity, we may need details such as the country, game mode, and approximate match date to locate a record. Do not send passwords or other sensitive information; Cinema League does not ask for them.",
         ],
       },
       {

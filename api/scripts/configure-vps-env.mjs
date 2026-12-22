@@ -20,9 +20,9 @@ if (!existing.DATABASE_URL) {
 }
 values.REDIS_URL = existing.REDIS_URL ?? "redis://127.0.0.1:6379";
 const origins = new Set((existing.APP_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean));
-for (const origin of ["http://localhost:3000", "http://127.0.0.1:3000", "http://127.0.0.1:8788", "https://cinema-nations.pages.dev"]) origins.add(origin);
+for (const origin of ["http://localhost:3000", "http://127.0.0.1:3000", "http://127.0.0.1:8788", "https://cinema-nations.pages.dev", "https://cinemaleague.drepram.com", "https://cinenations.drepram.com", "https://cl.drepram.com"]) origins.add(origin);
 values.APP_ORIGINS = [...origins].join(",");
-values.NEXT_PUBLIC_API_BASE_URL = existing.NEXT_PUBLIC_API_BASE_URL ?? "https://cinenations.drepram.com";
+values.NEXT_PUBLIC_API_BASE_URL = "https://cinemaleague.drepram.com";
 
 let lines = existingText.split(/\r?\n/);
 const changed = [];

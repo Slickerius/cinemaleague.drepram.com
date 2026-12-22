@@ -14,7 +14,7 @@ export const config = {
   redisUrl: process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
   readAccessToken: process.env.READ_ACCESS_TOKEN ?? "",
   tmdbKey: process.env.KEY ?? "",
-  origins: (process.env.APP_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:8788,https://cinema-nations.pages.dev")
+  origins: (process.env.APP_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:8788,https://cinema-nations.pages.dev,https://cinemaleague.drepram.com,https://cinenations.drepram.com,https://cl.drepram.com")
     .split(",").map((origin) => origin.trim()).filter(Boolean),
   modes,
   catalogTtlSeconds: Number(process.env.CATALOG_TTL_SECONDS ?? 21600),

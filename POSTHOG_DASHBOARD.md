@@ -1,4 +1,4 @@
-# CineNations PostHog setup and dashboard
+# Cinema League PostHog setup and dashboard
 
 ## Project configuration
 
@@ -28,7 +28,7 @@
 | `rematch_started` | `game_mode`, `is_rated` |
 | `result_shared` | `destination` |
 
-## Dashboard: CineNations product health
+## Dashboard: Cinema League product health
 
 Created in the US PostHog project: <https://us.posthog.com/project/836615/dashboard/2542937>.
 
