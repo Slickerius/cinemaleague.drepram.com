@@ -8,7 +8,7 @@ The landing screen follows the compact quiz-page information order documented in
 
 - No Google, OAuth, email, or account-registration UI.
 - On first load, the browser creates a UUID and saves it as `cinenations-device-id` in local storage.
-- The browser stores country selection and practice statistics beside that ID.
+- The browser stores the guest device ID; the API assigns country from the IP-based location header.
 - This ID is a pseudonymous browser identifier, not a secure credential. It does not authenticate server-side actions or sync across browsers.
 - A future multiplayer service must issue a server-controlled, HttpOnly guest-session cookie and bind the device ID to that session. It must not trust a client-provided ID by itself.
 

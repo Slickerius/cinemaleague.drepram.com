@@ -44,9 +44,9 @@ export default function TermsOfUsePage() {
         ],
       },
       {
-        heading: "Country selection and rankings",
+        heading: "Country detection and rankings",
         paragraphs: [
-          "Your country can be suggested from your connection and changed in the game. A country assignment is used for gameplay and rating calculations only; it is not a statement about citizenship, identity, or political status.",
+          "Your country is automatically detected from the IP-based country code supplied by the hosting network and cannot be changed manually. A country assignment is used for gameplay and rating calculations only; it is not a statement about citizenship, identity, or political status.",
         ],
       },
       {

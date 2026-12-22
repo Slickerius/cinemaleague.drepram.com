@@ -8,3 +8,7 @@ export function countryFromIsoCode(value) {
   if (typeof value !== "string") return null;
   return nameByCode.get(value.trim().toUpperCase()) ?? null;
 }
+
+export function countryFromRequestIp(request) {
+  return countryFromIsoCode(request.headers["cf-ipcountry"]) ?? "Indonesia";
+}

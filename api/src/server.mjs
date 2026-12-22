@@ -14,7 +14,7 @@ import { getLeaderboard, updateLeaderboardIndexes } from "./leaderboard.mjs";
 import { releaseLock, tryTakeToken } from "./redis-ops.mjs";
 import { createMatchAtomically, lockPlayers } from "./match-creation.mjs";
 import { rematchModesMatch, voteRematchMode } from "./rematch-policy.mjs";
-import { countryFromIsoCode, countryNames } from "./countries.mjs";
+import { countryFromRequestIp, countryNames } from "./countries.mjs";
 import { canonicalRedirectForRequest } from "./domain-routing.mjs";
 
 const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 24 * 1024 });
@@ -462,14 +462,13 @@ app.get("/api/films", async (_request, reply) => reply.header("Cache-Control", "
 
 app.post("/v1/guest/session", async (request, reply) => {
   const deviceId = readDeviceId(request);
-  const countryCode = request.body?.countryCode ?? countryFromIsoCode(request.headers["cf-ipcountry"]) ?? "Indonesia";
+  const countryCode = countryFromRequestIp(request);
   const player = await ensurePlayer(deviceId, countryCode);
   return reply.code(200).send({ playerId: player.id, countryCode: player.country_code, identity: "device", activeMatchId: await activeMatchFor(player.id), pendingInvite: await pendingInviteFor(player.id), ratings: await getPlayerRatings(player.id) });
 });
 
-app.patch("/v1/me/country", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request), request.body?.countryCode);
-  return { playerId: player.id, countryCode: player.country_code };
+app.patch("/v1/me/country", async () => {
+  throw fail(410, "country_auto_detected", "Your country is detected from your IP address and cannot be changed manually.");
 });
 
 app.get("/v1/me", async (request) => {
@@ -488,12 +487,12 @@ app.get("/v1/leaderboard", async (request) => {
 });
 
 app.post("/v1/matches/queue", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request), request.body?.countryCode);
+  const player = await ensurePlayer(readDeviceId(request), countryFromRequestIp(request));
   return queuePlayer(player, checkMode(request.body?.mode ?? "mainstream"));
 });
 
 app.post("/v1/friends", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request), request.body?.countryCode);
+  const player = await ensurePlayer(readDeviceId(request), countryFromRequestIp(request));
   const mode = checkMode(request.body?.mode ?? "mainstream");
   const locks = await acquireAllQueueLocks();
   try {
@@ -536,7 +535,7 @@ app.get("/v1/friends/:code", async (request) => {
 });
 
 app.post("/v1/friends/:code/join", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request), request.body?.countryCode);
+  const player = await ensurePlayer(readDeviceId(request), countryFromRequestIp(request));
   const code = String(request.params.code).replace(/[^a-f0-9]/gi, "").toUpperCase();
   if (code.length !== 8) throw fail(400, "invalid_invite", "Enter the 8-character invite code.");
   await cancelPendingInviteFor(player.id, code);

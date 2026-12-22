@@ -28,7 +28,7 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 - Main heading: `Which country knows cinema best?`
 - Intro: `Five film questions against a rival. Every right answer counts for your country.`
 - Country selector label: `Playing for`
-- Country selector accessible name: `Your country`
+- Country status: `Detected from IP` with the server-detected country name.
 - Country loading option: `Detecting location…`
 - Main action, idle: `Find a live rival →`
 - Main action, waiting: `Finding a rival`

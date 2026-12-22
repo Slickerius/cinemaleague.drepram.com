@@ -31,7 +31,7 @@ For a low-volume MVP, one API process plus PostgreSQL can own the queue and use 
 
 ## Client/server responsibilities
 
-- Client: mode and country selection UX; render server snapshots; estimate timer from `deadlineAt`; optimistic visual pending state only; send idempotency key; recover by fetching snapshot on reconnect. Never decide answer correctness or ranking.
+- Client: mode selection and IP-detected country display; render server snapshots; estimate timer from `deadlineAt`; optimistic visual pending state only; send idempotency key; recover by fetching snapshot on reconnect. Never decide answer correctness or ranking.
 - Server: guest session, room authorization, match queue, question selection/order, deadlines, answer validation, scoring, result, rating updates, reconnect policy, moderation and event fanout.
 - Database: pseudonymous player identities, question bank, match lifecycle and answers, rating history, country aggregates, invite metadata and audit events.
 - CDN: versioned static assets and public flag/icon assets; no private match payloads.
@@ -44,7 +44,7 @@ All endpoints are examples for a new system, not observed site endpoints. Use JS
 |---|---|
 | `POST /v1/guest` | Create/refresh anonymous identity |
 | `GET /v1/bootstrap` | Current profile, country, available modes, public config |
-| `PATCH /v1/me` | Set display name/country preferences |
+| `PATCH /v1/me` | Set supported player preferences |
 | `POST /v1/queue` | Join ranked stranger queue (`mode`, idempotency key) |
 | `DELETE /v1/queue/{ticket}` | Leave queue |
 | `POST /v1/friend-rooms` | Create private invite room, return opaque link token |

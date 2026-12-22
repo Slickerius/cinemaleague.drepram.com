@@ -44,7 +44,7 @@ stateDiagram-v2
 
 ## Data movement
 
-1. Browser establishes guest identity; API resolves or creates `PlayerIdentity` and country preference.
+1. Browser establishes guest identity; API resolves or creates `PlayerIdentity` and assigns country from the IP location header.
 2. Stranger queue pairs two eligible identities. Friend room uses hashed invite token, expiry and two-seat lock.
 3. Match service selects eligible questions and persists `Match`, `MatchPlayer`, and five `Round` records before event publication.
 4. Round event includes prompt/options and deadline. Each answer insert is validated against current version/state/deadline and uniqueness constraint.

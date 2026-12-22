@@ -37,15 +37,12 @@ type LiveState = {
 type RatingChange = { before: number; after: number; delta: number };
 type RematchProposal = { mode: GameMode; yourMode: GameMode | null; opponentMode: GameMode | null; modeMismatch: boolean; youRequested: boolean; opponentRequested: boolean };
 
-const countryChoices = countries.map((item) => item.name.common).sort((a, b) => a.localeCompare(b));
 const countryCodes = new Map(countries.map((item) => [item.name.common, item.cca2.toLowerCase()]));
 const canonicalHost = "cinemaleague.drepram.com";
 const legacyHosts = new Set(["cinenations.drepram.com", "cl.drepram.com"]);
 const migrationHashPrefix = "#cinema-league-migrate=";
 const transferableLocalStorageKeys = [
   "cinenations-device-id",
-  "cinenations-country",
-  "cinenations-country-manual",
   "cinenations-sound-effects",
   "cinenations-music-v3",
 ];
@@ -68,6 +65,7 @@ function getApiBase() {
 }
 
 function CountryFlag({ country, className = "" }: { country: string; className?: string }) {
+  if (!country) return null;
   const code = historicalFlagCodes[country] ?? countryCodes.get(country) ?? "un";
   return <span className={`fi fi-${code} country-flag-svg ${className}`} role="img" aria-label={`${country} flag`} />;
 }
@@ -94,7 +92,6 @@ function RoundReviewCard({ review, youCountry, opponentCountry }: { review: Roun
 export default function CinemaLeague() {
   const [mode, setMode] = useState<GameMode>("mixed");
   const [country, setCountry] = useState("");
-  const [countryIsManual, setCountryIsManual] = useState(false);
   const [screen, setScreen] = useState<Screen>("home");
   const [roundIndex, setRoundIndex] = useState(0);
   const [seconds, setSeconds] = useState(15);
@@ -217,15 +214,8 @@ export default function CinemaLeague() {
 
   useEffect(() => {
     if (legacyHosts.has(window.location.hostname.toLowerCase())) return;
-    const saved = window.localStorage.getItem("cinenations-country");
-    const manuallyChosen = window.localStorage.getItem("cinenations-country-manual") === "true";
-    if (saved && manuallyChosen && countryChoices.includes(saved)) {
-      setCountry(saved);
-      setCountryIsManual(true);
-    } else {
-      window.localStorage.removeItem("cinenations-country");
-      window.localStorage.removeItem("cinenations-country-manual");
-    }
+    window.localStorage.removeItem("cinenations-country");
+    window.localStorage.removeItem("cinenations-country-manual");
     let id = window.localStorage.getItem("cinenations-device-id");
     if (!id) {
       id = window.crypto.randomUUID();
@@ -288,19 +278,19 @@ export default function CinemaLeague() {
     fetch(`${apiBase}/v1/guest/session`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Device-ID": deviceId },
-      body: JSON.stringify(country ? { countryCode: country } : {}),
+      body: "{}",
     }).then(async (response) => {
       if (!response.ok) throw new Error("Guest session unavailable");
       const session = await response.json();
       if (stopped) return;
       setApiPlayerId(session.playerId);
       setApiRatings(session.ratings ?? {});
-      if (!country && session.countryCode) setCountry(session.countryCode);
+      if (session.countryCode) setCountry(session.countryCode);
     }).catch(() => {
       if (!stopped) setApiPlayerId("");
     });
     return () => { stopped = true; };
-  }, [apiBase, country, deviceId]);
+  }, [apiBase, deviceId]);
 
   useEffect(() => {
     if (!apiBase) {
@@ -342,10 +332,6 @@ export default function CinemaLeague() {
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [apiBase, mode, screen]);
-
-  useEffect(() => {
-    if (countryIsManual && country) window.localStorage.setItem("cinenations-country", country);
-  }, [country, countryIsManual]);
 
   const fetchLiveState = useCallback(async (matchId: string) => {
     const response = await fetch(`${apiBase}/v1/matches/${matchId}`, { headers: { "X-Device-ID": deviceId } });
@@ -566,7 +552,7 @@ export default function CinemaLeague() {
         const response = await fetch(`${apiBase}/v1/matches/queue`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Device-ID": deviceId },
-          body: JSON.stringify({ mode: queueMode, countryCode: country }),
+          body: JSON.stringify({ mode: queueMode }),
         });
         if (!response.ok) {
           const error = await response.json().catch(() => ({}));
@@ -689,7 +675,7 @@ export default function CinemaLeague() {
         const sessionResponse = await fetch(`${apiBase}/v1/guest/session`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Device-ID": deviceId },
-          body: JSON.stringify({ countryCode: country }),
+          body: "{}",
         });
         if (!sessionResponse.ok) throw new Error("VPS guest session is unavailable.");
         const session = await sessionResponse.json();
@@ -699,7 +685,7 @@ export default function CinemaLeague() {
       const response = await fetch(`${apiBase}/v1/matches/queue`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Device-ID": deviceId },
-        body: JSON.stringify({ mode: nextMode, countryCode: country }),
+        body: JSON.stringify({ mode: nextMode }),
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
@@ -747,7 +733,7 @@ export default function CinemaLeague() {
           response = await fetch(`${apiBase}/v1/friends`, {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Device-ID": deviceId },
-            body: JSON.stringify({ mode, countryCode: country }),
+            body: JSON.stringify({ mode }),
           });
           if (response.status < 500 || attempt === 1) break;
           await response.body?.cancel();
@@ -881,7 +867,7 @@ export default function CinemaLeague() {
       const response = await fetch(`${apiBase}/v1/friends/${code}/join`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Device-ID": deviceId },
-        body: JSON.stringify({ countryCode: country }),
+        body: "{}",
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? "This invite could not be joined.");
@@ -1057,17 +1043,11 @@ export default function CinemaLeague() {
             <div className="home-intro">
               <h1>Which country<br />knows cinema best?</h1>
               <p>Five film questions against a rival. Every right answer counts for your country.</p>
-              <label className="home-country">
+              <div className="home-country" role="status" aria-live="polite" aria-label={country ? `Country detected from IP: ${country}` : "Detecting your country from IP"}>
                 <CountryFlag country={country} className="country-flag" />
-                <span className="home-country-prompt">Playing for</span>
-                <span className="home-country-select">
-                  <select aria-label="Your country" value={country} onChange={(event) => { setCountry(event.target.value); setCountryIsManual(true); window.localStorage.setItem("cinenations-country-manual", "true"); }}>
-                    {!country && <option value="" disabled>Detecting location…</option>}
-                    {countryChoices.map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
-                  <span className="select-chevron" aria-hidden="true">⌄</span>
-                </span>
-              </label>
+                <span className="home-country-prompt">Detected from IP</span>
+                <span className="home-country-select"><span className="home-country-value">{country || "Detecting location…"}</span></span>
+              </div>
               <button className="button home-play" onClick={() => void startMatch()} disabled={isPairing || !country}>
                 {isPairing ? <><span className="spinner" /> Finding a rival</> : !country ? "Detecting your country…" : <>Find a live rival <span aria-hidden="true">→</span></>}
               </button>

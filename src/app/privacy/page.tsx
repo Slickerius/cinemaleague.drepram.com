@@ -24,7 +24,7 @@ export default function PrivacyPolicyPage() {
           "A one-way hash of the device ID, the country you play for, and player rating/statistics for each game mode.",
           "Match mode, country snapshots, timestamps, scores, answer option indexes, whether each answer was correct, points, round deadlines, match results, and forfeits. Answers are stored as quiz selections; the game does not ask you to type a free-form answer.",
           "Friend invite codes and their match status. An unmatched invite expires after 30 minutes. Matchmaking queue entries are temporary and expire after about two minutes.",
-          "The country may be suggested from the country code supplied by the hosting network. You can select another country in the game.",
+          "Cinema League detects a country from the IP-based country code supplied by the hosting network and uses it for matches and country ratings. VPNs, mobile networks, or inaccurate IP data can affect the detected country; manual changes are not available.",
         ],
       },
       {
@@ -37,7 +37,7 @@ export default function PrivacyPolicyPage() {
       {
         heading: "Browser storage and server logs",
         paragraphs: [
-          "The browser stores the guest device ID and country preference in local storage. Cinema League does not use an account sign-in cookie.",
+          "The browser stores the guest device ID in local storage. The country is detected from the connection and is not saved as a browser preference. Cinema League does not use an account sign-in cookie.",
           "When PostHog is configured, Cinema League sends limited product events such as app opens, selected game mode, match starts/completions, answer submissions by round number, invite actions, and sharing. These events do not include the guest device ID, match ID, invite code, selected answer text, or country. PostHog uses a pseudonymous browser identifier to distinguish visitors and associate events from the same browser. Analytics respects the browser’s Do Not Track setting; automatic click capture and session recordings are disabled.",
           "The API receives the device ID in a request header and stores its hash rather than the raw ID in the player database. The server and hosting infrastructure may process connection IP addresses and request metadata for rate limiting, security, reliability, and operational logs. These values are not shown as a public player profile.",
         ],

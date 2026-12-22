@@ -68,7 +68,7 @@ Sixteen background opponents are seeded across major ranking countries and regio
 |---|---|
 | `GET /health` | PostgreSQL and Redis readiness |
 | `POST /v1/guest/session` | Create or return the device guest and its per-mode ratings |
-| `PATCH /v1/me/country` | Change country for future matches |
+| `PATCH /v1/me/country` | Deprecated; returns `410 country_auto_detected` because country is IP-derived |
 | `GET /v1/me` | Device ratings and local profile identity |
 | `POST /v1/matches/queue` | Join the stranger queue or return the paired match ID |
 | `DELETE /v1/matches/queue?mode=...` | Leave the queue |
