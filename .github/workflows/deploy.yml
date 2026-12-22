@@ -1,0 +1,191 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    env:
+      NEXT_PUBLIC_API_BASE_URL: https://cinemaleague.drepram.com
+      NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
+      NEXT_PUBLIC_POSTHOG_HOST: https://us.i.posthog.com
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install API dependencies
+        run: pnpm --dir api install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test frontend
+        run: pnpm test
+
+      - name: Test API
+        run: pnpm --dir api test
+
+      - name: Check types
+        run: pnpm exec tsc --noEmit
+
+      - name: Build production site
+        run: pnpm build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinema-league-pages
+          path: out/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_API_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install deployment tools
+        run: pnpm install --frozen-lockfile
+
+      - name: Download Pages artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cinema-league-pages
+          path: out/
+
+      - name: Validate deployment secrets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_API_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$DEPLOY_HOST"
+          test -n "$DEPLOY_PORT"
+          test -n "$DEPLOY_USER"
+          test -n "$DEPLOY_SSH_KEY"
+          test -n "$DEPLOY_KNOWN_HOSTS"
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/cinema_league_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/cinema_league_deploy ~/.ssh/known_hosts
+
+      - name: Deploy API to VPS
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          SSH_KEY_PATH="$HOME/.ssh/cinema_league_deploy"
+          BACKUP_PATH="/home/andre/cinenations-api-rollback-$DEPLOY_SHA.tar.gz"
+          ssh -i "$SSH_KEY_PATH" -o IdentitiesOnly=yes -p "$DEPLOY_PORT" \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "tar -czf '$BACKUP_PATH' -C /home/andre/cinenations/api src data db scripts package.json pnpm-lock.yaml"
+
+          restore_api() {
+            ssh -i "$SSH_KEY_PATH" -o IdentitiesOnly=yes -p "$DEPLOY_PORT" \
+              "$DEPLOY_USER@$DEPLOY_HOST" "set -Eeuo pipefail
+                tar -xzf '$BACKUP_PATH' -C /home/andre/cinenations/api
+                pnpm --dir /home/andre/cinenations/api install --prod --frozen-lockfile
+                pm2 restart cinenations-api --update-env
+                pm2 restart cinenations-bots --update-env"
+          }
+
+          if ! rsync -az --delete \
+            --exclude='node_modules/' \
+            --exclude='.env' \
+            --exclude='.env.local' \
+            -e "ssh -i $SSH_KEY_PATH -o IdentitiesOnly=yes -p $DEPLOY_PORT" \
+            api/ "$DEPLOY_USER@$DEPLOY_HOST:/home/andre/cinenations/api/"; then
+            restore_api
+            exit 1
+          fi
+
+          ssh -i "$SSH_KEY_PATH" -o IdentitiesOnly=yes -p "$DEPLOY_PORT" \
+            "$DEPLOY_USER@$DEPLOY_HOST" 'set -Eeuo pipefail
+              BACKUP_PATH="/home/andre/cinenations-api-rollback-${{ github.sha }}.tar.gz"
+              restore_api() {
+                tar -xzf "$BACKUP_PATH" -C /home/andre/cinenations/api
+                pnpm --dir /home/andre/cinenations/api install --prod --frozen-lockfile
+                pm2 restart cinenations-api --update-env || true
+                pm2 restart cinenations-bots --update-env || true
+              }
+              on_exit() {
+                status=$?
+                if [ "$status" -ne 0 ]; then
+                  echo "Deployment failed; restoring the previous API files."
+                  restore_api
+                fi
+              }
+              trap on_exit EXIT
+              cd /home/andre/cinenations
+              node api/scripts/set-canonical-domain.mjs
+              pnpm --dir api install --prod --frozen-lockfile
+              pm2 restart cinenations-api --update-env
+              pm2 restart cinenations-bots --update-env
+              healthy=false
+              for attempt in $(seq 1 10); do
+                if curl --fail --silent --show-error --max-time 5 http://127.0.0.1:4100/health > /dev/null; then
+                  healthy=true
+                  break
+                fi
+                sleep 2
+              done
+              if [ "$healthy" != true ]; then
+                echo "Cinema League API health check failed after restart."
+                exit 1
+              fi
+              rm -f "$BACKUP_PATH"
+              trap - EXIT'
+
+      - name: Deploy Pages to production
+        run: pnpm exec wrangler pages deploy out --project-name cinema-nations --branch main

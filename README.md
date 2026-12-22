@@ -29,6 +29,10 @@ pnpm exec tsc --noEmit
 pnpm build
 ```
 
+## CI/CD
+
+`.github/workflows/deploy.yml` runs on pushes to `main` and supports manual dispatch. It runs lint, frontend/API tests, type checks, and a production build before deploying the API to the VPS and the static frontend to Cloudflare Pages. Configure these GitHub Actions secrets before the first workflow run: `CLOUDFLARE_API_TOKEN` (Pages write), `CLOUDFLARE_ACCOUNT_ID` (the workflow also accepts `CLOUDFLARE_API_ID`), `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, and `DEPLOY_KNOWN_HOSTS`. `NEXT_PUBLIC_POSTHOG_KEY` is optional; without it, analytics remains disabled in the build.
+
 ## API, Redis, and PostgreSQL
 
 ```sh
