@@ -41,7 +41,7 @@ Guests keep a random UUID in browser local storage; the API hashes it and uses i
 
 Google sign-in is enabled only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are configured in the private VPS `.env`. Register `https://cinemaleague.drepram.com/v1/auth/google/callback` as an authorized redirect URI and `https://cinemaleague.drepram.com` as an authorized origin. Clearing local storage does not delete the Google-linked profile or server records.
 
-The API returns a player Elo row for each mode. Player Elo and country Elo are separate. Country membership is snapshotted on each match.
+The API returns a player Elo row for each mode. Each row includes `recent`, the latest 12 rated games in that mode, oldest first, with `matchId`, `before`, `after`, and `outcome` (`win`, `draw`, or `loss`). These come from `rating_events`, so matches played before this field existed are included. Player Elo and country Elo are separate. Country membership is snapshotted on each match.
 
 ## Match rules
 
