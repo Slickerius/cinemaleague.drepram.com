@@ -422,6 +422,13 @@ export default function CinemaLeague() {
     return response.json() as Promise<LiveState>;
   }, [apiBase, deviceId]);
 
+  const refreshRatings = useCallback(() => {
+    fetch(`${apiBase}/v1/me`, { headers: { "X-Device-ID": deviceId } })
+      .then((response) => response.ok ? response.json() : null)
+      .then((profile) => { if (profile?.ratings) setApiRatings(profile.ratings); })
+      .catch(() => {});
+  }, [apiBase, deviceId]);
+
   const applyLiveState = useCallback((next: LiveState) => {
     const previous = liveStateRef.current;
     if (previous?.id === next.id && previous.version !== undefined && next.version !== undefined && next.version < previous.version) return;
@@ -493,13 +500,10 @@ export default function CinemaLeague() {
       }
       if (next.rated !== false && !liveResultRef.current && apiBase && deviceId) {
         liveResultRef.current = true;
-        fetch(`${apiBase}/v1/me`, { headers: { "X-Device-ID": deviceId } })
-          .then((response) => response.ok ? response.json() : null)
-          .then((profile) => { if (profile?.ratings) setApiRatings(profile.ratings); })
-          .catch(() => {});
+        refreshRatings();
       }
     }
-  }, [apiBase, apiPlayerId, deviceId, playAnswerFeedback, playMatchWin]);
+  }, [apiBase, apiPlayerId, deviceId, playAnswerFeedback, playMatchWin, refreshRatings]);
 
   const enterRematch = useCallback(async (matchId: string) => {
     setLiveMatchId(matchId);
@@ -1038,6 +1042,7 @@ export default function CinemaLeague() {
         keepalive: true,
         signal: AbortSignal.timeout(5000),
       }).catch(() => {});
+      refreshRatings();
     }
     setScreen("home");
     setCategoryPickerOpen(false);
