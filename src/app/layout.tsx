@@ -4,8 +4,6 @@ import Script from "next/script";
 import "flag-icons/css/flag-icons.min.css";
 import PostHogInit from "@/components/posthog-init";
 import "./globals.css";
-import "./catalog.css";
-import "./history-layout.css";
 import "./legal.css";
 
 const dmSans = localFont({
@@ -18,8 +16,8 @@ const dmSans = localFont({
   variable: "--sans",
   display: "swap",
 });
-const dmSerif = localFont({
-  src: "../../node_modules/@fontsource/dm-serif-display/files/dm-serif-display-latin-400-normal.woff2",
+const youngSerif = localFont({
+  src: "../../node_modules/@fontsource/young-serif/files/young-serif-latin-400-normal.woff2",
   variable: "--display",
   weight: "400",
   display: "swap",
@@ -54,7 +52,7 @@ export const viewport: Viewport = { themeColor: "#252d40" };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${dmSans.variable} ${dmSerif.variable}`}>
+      <body className={`${dmSans.variable} ${youngSerif.variable}`}>
         <noscript><iframe src={`https://www.googletagmanager.com/ns.html?id=${googleTagManagerId}`} height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" /></noscript>
         <Script id="google-tag-manager" strategy="afterInteractive">
           {`window.dataLayer = window.dataLayer || [];

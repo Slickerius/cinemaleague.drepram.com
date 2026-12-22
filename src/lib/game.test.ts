@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildRounds, modes } from "@/lib/game";
+import { answerPoints } from "../../api/src/game.mjs";
+import { buildRounds, modes, pointsForAnswerAt } from "@/lib/game";
 import { sampleFilms } from "@/lib/films";
 
 describe("five-round preview matches", () => {
@@ -30,4 +31,13 @@ describe("five-round preview matches", () => {
     expect(() => buildRounds(sampleFilms.slice(0, 3), "mainstream")).toThrow("Four films are required");
   });
 
+  it("shows the points that the API awards for a right answer", () => {
+    const deadline = "2026-01-01T00:00:15.000Z";
+    const start = Date.parse(deadline) - 15_000;
+    for (const elapsed of [-500, 0, 74, 1_000, 7_425, 14_999, 15_000, 16_000]) {
+      expect(pointsForAnswerAt(deadline, start + elapsed)).toBe(answerPoints(true, deadline, start + elapsed));
+    }
+    expect(pointsForAnswerAt(deadline, start)).toBe(200);
+    expect(pointsForAnswerAt(deadline, start + 15_000)).toBe(100);
+  });
 });

@@ -6,20 +6,20 @@ Compiled from the current Cinema League UI, API responses, page metadata, and pr
 
 - Brand: `Cinema League`
 - Brand link accessible name: `Cinema League home`
-- Desktop home navigation: `Trivia`, `Your stats`, `Country table`
-- In-match, queue, and result navigation: `Home`
+- Home navigation: `Your stats`, `Country table`
+- The brand link is the way home from the queue and result screens.
 - Mobile menu accessible names: `Open navigation`, `Close navigation`
 
 ## Mode cards
 
-| Mode | Description | Question prompt |
-|---|---|---|
-| A Bit of Everything | Random questions across all four modes. | A little of everything. |
-| Hidden Gems | All four modes, with more obscure films. | A little of everything, less familiar. |
-| Name That Film | Guess the film from a frame. | Which film is this? |
-| Who Directed It? | Guess the director. | Who directed this film? |
-| Where's It From? | Guess the nation behind the film. | Which country is this film associated with? |
-| When Was It Made? | Guess the decade it premiered. | Which decade did it premiere? |
+| Mode | Question prompt |
+|---|---|
+| A Bit of Everything | A little of everything. |
+| Hidden Gems | A little of everything, less familiar. |
+| Name That Film | Which film is this? |
+| Who Directed It? | Who directed this film? |
+| Where's It From? | Which country is this film associated with? |
+| When Was It Made? | Which decade did it premiere? |
 
 A Bit of Everything and Hidden Gems use the original four question prompts per round.
 
@@ -30,7 +30,7 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 - Country selector label: `Playing for`
 - Country status: `Detected from IP` with the server-detected country name.
 - Country loading option: `Detecting location…`
-- Main action, idle: `Find a live rival →`
+- Main action, idle: `Find a live rival`
 - Main action, waiting: `Finding a rival`
 - Main action, country loading: `Detecting your country…`
 - Friend action: `Play a friend`
@@ -38,24 +38,25 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 - Friend panel description: `Create a private invite or enter a friend’s 8-character code. Friendly matches do not affect ratings.`
 - Create-invite action, idle: `Create invite link`
 - Create-invite action, loading: `Preparing invite…`
-- Friend code label: `Invite code`
-- Friend code placeholder: `8 characters`
+- Friend code accessible name: `Invite code`
+- Friend code placeholder: `Friend’s code`
 - Friend join action: `Join`
 - Stats heading: `Your live stats`
-- Stats description: `Your player rating is saved with your ranked matches.`
-- Stats labels: `Games`, `[Mode] Elo`, `Win rate`, `Right answers`
-- Country table eyebrow: `COUNTRY TABLE`
-- Country table heading: `Every frame counts at home.`
-- Country table description: `Country Elo for [Mode].`
-- Country table columns: `COUNTRY`, `RATING`, `GAMES`
+- Stats: `[rating] Elo`, `[percent]% win rate`, `[wins]W [draws]D [losses]L`, `[average] of 5 answers right per game`
+- Stats, new player: `No games yet`, `Five questions in every game`
+- Country table heading: `Country rankings`
+- Country table description: `[Mode] · Ranked by Elo`
+- Country table columns, below the first three places: `Rating`, `Games`
+- Your country, not in first place: `[points] to pass [flag of the next country]`
+- Your country, in first place: `[points] ahead of [flag of the second country]`
 - Country table loading: `Loading country ratings…`
 - Country table unavailable: `Country ratings are unavailable right now.`
 - Country table empty: `Country ratings appear after the first ranked match between different countries.`
 
 ## Queue and invite screen
 
-- Queue eyebrow: `[MODE] · WORLDWIDE QUEUE`
-- Friend invite eyebrow: `[MODE] · FRIEND INVITE`
+- Queue details, below the heading: `[Mode]`, `Worldwide matchmaking`
+- Friend invite details, below the heading: `[Mode]`
 - Stranger heading: `Finding a rival.`
 - Friend heading: `Invite a friend.`
 - Friend instruction: `Share this code or link. Your five-round unrated match begins when your friend joins.`
@@ -69,18 +70,16 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 
 ## Match screen
 
-- Round label: `ROUND [NN] / 05`
-- Leave action: `← Leave match`
-- Score labels: `YOU [correct]/5`, `[score] PTS`, `VS`, `[correct]/5 THEM`
-- Score rule: `CORRECT ANSWERS EARN 100–200 POINTS · FASTER ANSWERS EARN MORE`
-- Question eyebrow: `[QUESTION MODE] · FRAME [N]`
-- Timer unit: `SEC`
-- Answer options use the letters `A`, `B`, `C`, and `D`.
+- Leave action: `Leave match`, or `Leave` on phones
+- Score labels: `You`, `[Opponent country]`. Five marks for each player show the round and each right or wrong answer.
+- Points for a right answer now: `+[points]`, from 200 down to 100
+- The question mode is an icon beside the question, with the mode name as its accessible name.
+- Two or more right answers in a row: `[count] in a row`
+- Answer options use the numbers `1` to `4`, which are also their keyboard shortcuts.
 - The selected option, correct option, and player flags communicate answer state. There is no separate “Answer sent” or “Round revealed” overlay.
 
 ## Result screen
 
-- Eyebrow: `END OF SCREENING`
 - Outcome headings: `A win for your country.`, `A draw on the night.`, `The rival takes this one.`
 - Forfeit headings: `You left the match.`, `Your rival left. You win.`
 - Score summary template: `[You country] [score] — [opponent score] [Opponent country]`
@@ -88,11 +87,12 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 - Ranked forfeit summary: `Leaving a ranked match counts as a loss.`
 - Forfeit rating note: `Your Elo loss was doubled for leaving the match.`
 - Historical pair-cap note (legacy matches only): `This match was played before the repeat-opponent rating limit was removed, so it did not change either rating.`
-- Rating change template: `Your Elo: [before] → [after] ([signed delta]).`
+- Rating change: `[after]` with an up or down arrow and `[points]`
+- Rating messages: `Your best rating yet`, `Climbing`, `Win the next one to get it back`, `No change this time`
 - Rating recorded fallback: `Your match rating has been recorded.`
 - Friendly note: `Friendly match · ratings unchanged.`
 - Round review heading: `Round-by-round answers`
-- Review card template: `[Question prompt]`; `Correct answer: [answer] · Film: [title] ([year])`; then `You` and `Rival` selections with points, `incorrect`, or `timed out`.
+- Review card template: `[Question prompt]`; `Correct answer: [answer] · Film: [title] ([year])`; then each player's flag and answer with `+[points]` and a check mark, or a cross. An unanswered question shows `Timed out`.
 - Rematch states: `Rematch`, `Waiting for rival…`, `Rematch unavailable`, `Accept [mode] rematch`, `Request [mode] rematch`
 - Rematch availability note: `A rematch is unavailable because one of you is already in another match.`
 - Shared rematch proposal template: `Rematch proposed in [mode]. It starts when both players agree.`
@@ -138,7 +138,7 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 
 - Footer: `Film data and backdrops are provided by TMDB.`
 - Footer: `This product uses the TMDB API but is not endorsed or certified by TMDB.`
-- Footer link: `About TMDB ↗`
+- Footer link: `About TMDB`
 - Page title: `Cinema League — Which country knows cinema best?`
 - Page description: `Five film frames. One rival. Every answer counts. Play a live worldwide cinema duel and help your country climb the Cinema League rankings.`
 - Open Graph description: `Five film frames. One rival. Every answer counts. Play a live worldwide cinema duel.`

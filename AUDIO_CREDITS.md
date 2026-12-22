@@ -11,4 +11,4 @@ The Pixabay track below is used as background music under the Pixabay Content Li
 - **License** — <https://pixabay.com/service/license-summary/>
 
 Per-answer haptic patterns use the browser's vibration API and have no external asset.
-Background music starts on the home page and continues during matches at a fixed 10% volume. Users can toggle it from the home page or in-game audio panel. Sound effects use their own full-volume playback, independent of the music level.
+Background music starts on the home page and continues during matches at 10% of the volume level. Players can switch it on or off from the home page or the match header. The volume control in the match header sets the level for music and sound effects, and mutes both at zero.

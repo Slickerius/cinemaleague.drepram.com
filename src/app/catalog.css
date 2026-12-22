@@ -1,5 +1,0 @@
-.catalog-actions{display:flex;align-items:center;gap:18px}.refresh-button{color:#615e54}.refresh-button span{font-size:16px}.film-tile img{object-fit:cover}.frame-stage img{object-fit:contain;z-index:0;background:#141a27}.catalog-actions .source-status{white-space:nowrap}
-.game-screen .frame-stage{position:relative;width:100%;height:auto;aspect-ratio:16/9;overflow:hidden;background:#141a27}
-.hero-art{background-image:linear-gradient(90deg,rgba(14,20,16,.96) 0%,rgba(14,20,16,.88) 32%,rgba(14,20,16,.38) 65%,rgba(14,20,16,.12) 100%),linear-gradient(0deg,rgba(11,15,12,.55),transparent 32%),url("https://image.tmdb.org/t/p/w1280/fWrq3u16gaBJ6nYNWcR3XaOhQPq.jpg")}
-@media(max-width:560px){.catalog-actions{margin-top:12px;justify-content:space-between}.catalog-actions .source-status{font-size:9px}.refresh-button{font-size:10px}}
-@media(max-width:560px){.hero-art{background-image:linear-gradient(0deg,rgba(12,17,13,.98) 2%,rgba(12,17,13,.89) 42%,rgba(12,17,13,.32) 100%),url("https://image.tmdb.org/t/p/w1280/fWrq3u16gaBJ6nYNWcR3XaOhQPq.jpg")}}
