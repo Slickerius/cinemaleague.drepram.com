@@ -81,7 +81,7 @@ Sixteen background opponents are seeded across major ranking countries and regio
 | `GET /v1/friends/:code` | Read an invite creator's waiting/matched state |
 | `POST /v1/friends/:code/join` | Join a live friend match |
 | `DELETE /v1/friends/:code` | Cancel an unmatched invite |
-| `GET /v1/matches/:id` | Authoritative question, deadline, scores, and opponent answer state |
+| `GET /v1/matches/:id` | Authoritative question, deadline, scores, and opponent answer state. Active matches include `finishedRounds`, whether each player was right in every finished round. Completed matches include `is_best` on each rating change, true when it is a new highest rating |
 | `POST /v1/matches/:id/answers` | Submit `{roundIndex, optionIndex}` with `Idempotency-Key` |
 | `POST /v1/matches/:id/forfeit` | End the match as a forfeit by the calling player |
 | `GET /v1/matches/:id/rematch` | Read opponent rematch request state |
