@@ -14,7 +14,7 @@ export default function TermsOfUsePage() {
       {
         heading: "Playing Cinema League",
         paragraphs: [
-          "Cinema League is a five-question film quiz. You can play without registering or signing in. A guest player is identified by a random ID stored in the browser; it is not an account and does not provide cross-device recovery.",
+          "Cinema League is a five-question film quiz. You can play as a guest or optionally sign in with Google to use the same player profile across devices. Guest profiles use a random ID stored in the browser and do not provide cross-device recovery until linked to Google.",
           "The available modes are A Bit of Everything, Hidden Gems, Name That Film, Who Directed It?, Where's It From?, and When Was It Made? Hidden Gems uses catalogue audience-size data to select less familiar films. Match availability and opponents can vary; public matchmaking may pair you with a bot opponent.",
         ],
       },
@@ -59,6 +59,12 @@ export default function TermsOfUsePage() {
         heading: "Availability and changes",
         paragraphs: [
           "The service, rankings, and match availability may change or be interrupted. Match results and ratings may be corrected if an error or abuse is found. We may update these terms as the service changes; continued use after an update means you accept the revised terms.",
+        ],
+      },
+      {
+        heading: "Account deletion requests",
+        paragraphs: [
+          "To request deletion of your Google-linked profile or guest profile and its associated player records, email contact@drepram.com or send a direct message to @drepram on X at https://x.com/drepram. Include the Google-linked email or enough information to identify a guest profile. Requests are handled manually. Never send your password.",
         ],
       },
       {

@@ -7,7 +7,7 @@
 3. Five-question authoritative 1v1 match; synchronized timer, answer validation, scoring, opponent progress, result and rematch.
 4. Private friend room invite link, waiting state, two-player join, cancellation and unranked rematch.
 5. Country-level rating/leaderboard with documented, versioned rating formula and match counts; clear privacy explanation.
-6. Device-scoped guest identity and local stats. Do not add email, OAuth, or social sign-in.
+6. Device-scoped guest identity and local stats, with optional Google OAuth linking for cross-device profiles.
 7. Question authoring/import validation, localized content structure, flag/shape asset pipeline with original/licensed materials.
 8. Logging, metrics, moderation basics, rate limits, backups, accessible controls, mobile QA.
 
@@ -60,7 +60,7 @@ Do not reproduce the reference site's wording, visual composition, logos, flags/
 - Polling is simpler for early prototypes but creates avoidable latency/traffic and weak reconnection UX. A short-poll MVP can be acceptable at very small scale if state remains authoritative.
 - Country-level ranking is easy to explain but noisy for small populations and can invite VPN manipulation. Use explicit minimum games, transparent rules, robust fraud policy and country correction.
 - Five questions need an adequate balanced, localized question bank; repetition/translation quality is a product risk bigger than early database scale.
-- Device-only guests avoid sign-in friction but can lose stats when clearing browser storage and can create a new identity by switching devices. Don't promise cross-device recovery.
+- Guest play stays available without sign-in; optional Google OAuth links a guest profile to a persistent cross-device identity. Clearing browser storage ends the local guest identity, while an already-linked Google profile remains recoverable by signing in again.
 - Real-time chat adds moderation, privacy, spam and safety workload; defer unless validated as essential.
 
 ## Proposed MVP delivery sequence

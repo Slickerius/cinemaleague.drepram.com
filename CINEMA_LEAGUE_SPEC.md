@@ -6,7 +6,7 @@ The landing screen follows the compact quiz-page information order documented in
 
 ## Guest identity
 
-- No Google, OAuth, email, or account-registration UI.
+- Guest play is available without registration; optional Google OAuth links profiles for cross-device ratings and match history.
 - On first load, the browser creates a UUID and saves it as `cinenations-device-id` in local storage.
 - The browser stores the guest device ID; the API assigns country from the IP-based location header.
 - This ID is a pseudonymous browser identifier, not a secure credential. It does not authenticate server-side actions or sync across browsers.

@@ -230,7 +230,10 @@ html,body{min-height:100%;background:#171d2b}
 .footer-links{display:flex;align-items:center;justify-content:flex-end;gap:10px 18px;flex-wrap:wrap;font-size:12px}
 .footer-links a{white-space:nowrap;text-underline-offset:3px}
 .footer-links a:hover{text-decoration:underline}
-.home-music-toggle{display:inline-grid;place-items:center;flex:0 0 34px;width:34px;height:34px;margin-left:auto;border:1px solid rgba(244,240,223,.34);border-radius:8px;background:transparent;color:#c1c9bb;font:700 18px/1 var(--sans);cursor:pointer}
+.header-profile-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:58px;min-height:34px;padding:0 11px;border:1px solid rgba(233,210,104,.55);border-radius:8px;background:rgba(233,210,104,.08);color:#e9d268;font:600 11px/1 var(--sans);white-space:nowrap;cursor:pointer}
+.header-profile-button.profile-signed-in{border-color:rgba(244,240,223,.34);background:transparent;color:#c1c9bb}
+.header-profile-button:disabled{opacity:.65;cursor:not-allowed}
+.home-music-toggle{display:inline-grid;place-items:center;flex:0 0 34px;width:34px;height:34px;margin-left:0;border:1px solid rgba(244,240,223,.34);border-radius:8px;background:transparent;color:#c1c9bb;font:700 18px/1 var(--sans);cursor:pointer}
 .home-music-toggle.audio-enabled{border-color:rgba(233,210,104,.65);color:#e9d268}
 @media(max-width:560px){
   .app-shell .topbar{position:relative}
@@ -239,7 +242,7 @@ html,body{min-height:100%;background:#171d2b}
   .app-shell .topbar nav.mobile-nav-open a{padding:11px 12px;border-radius:6px}
   .app-shell .topbar nav.mobile-nav-open a:hover{background:rgba(244,240,223,.1)}
   .nav-menu-button{display:inline-grid;place-items:center;width:35px;height:35px;margin-left:auto;border:1px solid rgba(244,240,223,.34);border-radius:8px;background:transparent;color:#f4f0df;font-size:20px;line-height:1}
-  .home-music-toggle{margin-left:auto}
+  .header-profile-button{margin-left:auto}
   .home-mode .nav-menu-button{margin-left:0}
   .app-shell:not(.home-mode) .game-topline{gap:5px}
   .app-shell:not(.home-mode) .game-round{font-size:9px}

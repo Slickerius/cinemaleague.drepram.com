@@ -1,13 +1,13 @@
 # Proposed architecture for a comparable original application
 
-This proposal is intentionally independent of the investigated site's unknown implementation. Optimize for anonymous play, five-question matches, friend invites and country rankings. Cinema League has no third-party sign-in.
+This proposal is intentionally independent of the investigated site's unknown implementation. Optimize for anonymous play, five-question matches, friend invites and country rankings. Guest play stays available, with optional Google OAuth for persistent cross-device profiles.
 
 ## Recommended stack
 
 - **Web:** TypeScript + React + Vite; React Router only if routes grow beyond a few page states; CSS modules or Tailwind with original design tokens. Accessible buttons, semantic forms and responsive layout.
 - **API/realtime:** TypeScript Node.js (Fastify or NestJS) with REST for durable operations and WebSocket for active match events. For fastest MVP, a managed realtime platform (Supabase Realtime/Ably/Pusher) is viable, but validate ordering, access control and cost. Keep game transitions in an authoritative API/service.
 - **Database:** PostgreSQL (managed, e.g. Neon/Supabase/RDS); Redis only when queue volume/ephemeral coordination demands it. JSONB for flexible translation metadata sparingly; normalized question/answer tables for editorial integrity.
-- **Guest identity:** keep a random device UUID in local storage for local stats. For future server-owned matches, bind it to a server-issued HttpOnly session cookie. The UUID is an identifier, not an authorization credential. No OAuth or email account is planned.
+- **Player identity:** guest play uses a random device UUID, while optional Google OAuth links that guest profile to a stable Google subject for cross-device sign-in. Google sessions use hashed, expiring server-side tokens and secure HttpOnly cookies. The device UUID is not an authorization credential.
 - **Content:** admin/editor path for questions and translations, validated answer key and category; original/licensed question data.
 - **Observability:** structured logs with match IDs but no answer secrets, metrics/traces, error monitoring, privacy-aware analytics, admin abuse tools.
 

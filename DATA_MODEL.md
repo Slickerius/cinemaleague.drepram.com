@@ -7,7 +7,9 @@ The following is a proposed schema for an independently built product. It is not
 | Entity | Important fields | Relationships / rules |
 |---|---|---|
 | `PlayerIdentity` | `id`, `device_id_hash`, `country_code`, `created_at`, `last_seen_at` | Pseudonymous guest identity. Hash the browser's device ID before storing it server-side. It is not an authentication credential. |
-| `Country` | `code`, names by locale, region type, flag asset key, enabled | Referenced by player and rating rows; country assignment is privacy-conscious and can be user-corrected |
+| `GoogleIdentity` | Google subject ID, player ID, verified email, optional display name/avatar | A verified Google identity links to one persistent player; email is not used as the identity key. |
+| `AuthSession` | hashed random token, player ID, expiry, created/last-seen timestamps | Secure HttpOnly session cookie resolves the same profile across devices; raw session tokens are not stored. |
+| `Country` | `code`, names by locale, region type, flag asset key, enabled | Referenced by player and rating rows; country is derived from the IP country header and snapshotted per match. |
 | `Film` | `id`, `tmdb_id`, title, original title, release year, original language, director, production countries, vote count, curated flag | One TMDB movie can appear in each of the four Cinema League trivia modes |
 | `FilmBackdrop` | `id`, `film_id`, TMDB file path, image language, aspect ratio, selected flag | Select a landscape image with `iso_639_1 = null`; retain TMDB attribution and source metadata |
 | `Question` | `id`, `film_id`, `category_id`, status, difficulty, prompt, source, version | Question type selects film, director, production country, or decade. Has 2+ answer options and one correct option. |

@@ -18,6 +18,7 @@
     "@fastify/cors": "^11.1.0",
     "dotenv": "^16.4.7",
     "fastify": "^5.6.2",
+    "google-auth-library": "^11.4.1",
     "pg": "^8.16.3",
     "redis": "^5.8.2",
     "world-countries": "^5.1.0"

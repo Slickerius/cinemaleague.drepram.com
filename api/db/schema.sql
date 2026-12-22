@@ -9,6 +9,46 @@ CREATE TABLE IF NOT EXISTS players (
 
 ALTER TABLE players ADD COLUMN IF NOT EXISTS is_bot boolean NOT NULL DEFAULT false;
 
+CREATE TABLE IF NOT EXISTS google_identities (
+  google_sub text PRIMARY KEY,
+  player_id uuid NOT NULL UNIQUE REFERENCES players(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  display_name text,
+  avatar_url text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  token_hash text PRIMARY KEY,
+  player_id uuid NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS auth_sessions_player_expiry_idx ON auth_sessions(player_id, expires_at);
+
+CREATE TABLE IF NOT EXISTS google_identities (
+  google_sub text PRIMARY KEY,
+  player_id uuid NOT NULL UNIQUE REFERENCES players(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  display_name text,
+  avatar_url text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  token_hash text PRIMARY KEY,
+  player_id uuid NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS auth_sessions_player_expiry_idx ON auth_sessions(player_id, expires_at);
+
 CREATE TABLE IF NOT EXISTS bot_devices (
   country_code text PRIMARY KEY,
   player_id uuid NOT NULL UNIQUE REFERENCES players(id) ON DELETE CASCADE,

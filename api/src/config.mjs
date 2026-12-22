@@ -14,6 +14,9 @@ export const config = {
   redisUrl: process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
   readAccessToken: process.env.READ_ACCESS_TOKEN ?? "",
   tmdbKey: process.env.KEY ?? "",
+  googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+  googleRedirectUri: process.env.GOOGLE_REDIRECT_URI ?? "https://cinemaleague.drepram.com/v1/auth/google/callback",
   origins: (process.env.APP_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:8788,https://cinema-nations.pages.dev,https://cinemaleague.drepram.com,https://cinenations.drepram.com,https://cl.drepram.com")
     .split(",").map((origin) => origin.trim()).filter(Boolean),
   modes,

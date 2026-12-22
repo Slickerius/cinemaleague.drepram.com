@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { Pool } from "pg";
 import { createClient } from "redis";
+import { OAuth2Client } from "google-auth-library";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -15,7 +16,8 @@ import { releaseLock, tryTakeToken } from "./redis-ops.mjs";
 import { createMatchAtomically, lockPlayers } from "./match-creation.mjs";
 import { rematchModesMatch, voteRematchMode } from "./rematch-policy.mjs";
 import { countryFromRequestIp, countryNames } from "./countries.mjs";
-import { canonicalRedirectForRequest } from "./domain-routing.mjs";
+import { canonicalDomain, canonicalRedirectForRequest } from "./domain-routing.mjs";
+import { clearGoogleSessionCookie, googleProfileFromPayload, googleSessionCookie, googleSessionCookieName, googleSessionTtlSeconds, readCookie } from "./google-auth.mjs";
 
 const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 24 * 1024 });
 const pool = new Pool({ connectionString: config.databaseUrl, max: Number(process.env.PG_POOL_SIZE ?? 10), idleTimeoutMillis: 30000 });
@@ -86,6 +88,52 @@ async function ensurePlayer(deviceId, countryCode) {
     [player.country_code, modes],
   );
   return player;
+}
+
+async function resolvePlayer(request) {
+  const deviceId = readDeviceId(request);
+  const countryCode = countryFromRequestIp(request);
+  const sessionToken = readCookie(request.headers.cookie, googleSessionCookieName);
+  if (sessionToken) {
+    const tokenHash = createHash("sha256").update(sessionToken).digest("hex");
+    const result = await pool.query(
+      `SELECT p.id, p.country_code, p.created_at, g.email, g.display_name, g.avatar_url
+       FROM auth_sessions s
+       JOIN players p ON p.id = s.player_id
+       JOIN google_identities g ON g.player_id = p.id
+       WHERE s.token_hash = $1 AND s.expires_at > now()`,
+      [tokenHash],
+    );
+    if (result.rows[0]) {
+      await pool.query("UPDATE auth_sessions SET last_seen_at = now() WHERE token_hash = $1", [tokenHash]);
+      const updated = await pool.query(
+        "UPDATE players SET last_seen_at = now(), country_code = $2 WHERE id = $1 RETURNING id, country_code, created_at",
+        [result.rows[0].id, countryCode],
+      );
+      return {
+        ...updated.rows[0],
+        identity: "google",
+        googleProfile: {
+          email: result.rows[0].email,
+          displayName: result.rows[0].display_name,
+          avatarUrl: result.rows[0].avatar_url,
+        },
+      };
+    }
+    await pool.query("DELETE FROM auth_sessions WHERE token_hash = $1 AND expires_at <= now()", [tokenHash]);
+  }
+
+  return { ...(await ensurePlayer(deviceId, countryCode)), identity: "guest", googleProfile: null };
+}
+
+function googleOAuthClient() {
+  if (!config.googleClientId || !config.googleClientSecret) return null;
+  return new OAuth2Client(config.googleClientId, config.googleClientSecret, config.googleRedirectUri);
+}
+
+function googleAuthRedirect(reply, result) {
+  const location = `https://${canonicalDomain}/?google=${encodeURIComponent(result)}`;
+  return reply.code(303).header("Location", location).send();
 }
 
 async function getPlayerRatings(playerId) {
@@ -461,10 +509,99 @@ app.get("/health", async () => {
 app.get("/api/films", async (_request, reply) => reply.header("Cache-Control", "no-store").code(404).send({ error: "not_found" }));
 
 app.post("/v1/guest/session", async (request, reply) => {
-  const deviceId = readDeviceId(request);
-  const countryCode = countryFromRequestIp(request);
-  const player = await ensurePlayer(deviceId, countryCode);
-  return reply.code(200).send({ playerId: player.id, countryCode: player.country_code, identity: "device", activeMatchId: await activeMatchFor(player.id), pendingInvite: await pendingInviteFor(player.id), ratings: await getPlayerRatings(player.id) });
+  const player = await resolvePlayer(request);
+  return reply.code(200).send({ playerId: player.id, countryCode: player.country_code, identity: player.identity, googleProfile: player.googleProfile, googleAuthAvailable: Boolean(config.googleClientId && config.googleClientSecret), activeMatchId: await activeMatchFor(player.id), pendingInvite: await pendingInviteFor(player.id), ratings: await getPlayerRatings(player.id) });
+});
+
+app.post("/v1/auth/google/start", async (request) => {
+  const client = googleOAuthClient();
+  if (!client) throw fail(503, "google_auth_unavailable", "Google sign-in has not been configured yet.");
+  const player = await resolvePlayer(request);
+  const state = randomBytes(32).toString("base64url");
+  const stateKey = `auth:google:state:${createHash("sha256").update(state).digest("hex")}`;
+  await redis.set(stateKey, JSON.stringify({ playerId: player.id }), { EX: 600, NX: true });
+  const authorizationUrl = client.generateAuthUrl({
+    access_type: "online",
+    prompt: "select_account",
+    scope: ["openid", "email", "profile"],
+    state,
+  });
+  return { authorizationUrl };
+});
+
+app.get("/v1/auth/google/callback", async (request, reply) => {
+  const client = googleOAuthClient();
+  if (!client) return googleAuthRedirect(reply, "unavailable");
+  const { code, error, state } = request.query ?? {};
+  if (error) return googleAuthRedirect(reply, "cancelled");
+  if (typeof code !== "string" || typeof state !== "string") return googleAuthRedirect(reply, "failed");
+
+  const stateKey = `auth:google:state:${createHash("sha256").update(state).digest("hex")}`;
+  const rawState = await redis.get(stateKey);
+  if (!rawState) return googleAuthRedirect(reply, "expired");
+  await redis.del(stateKey);
+
+  try {
+    const { tokens } = await client.getToken(code);
+    if (!tokens.id_token) return googleAuthRedirect(reply, "failed");
+    const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: config.googleClientId });
+    const googleProfile = googleProfileFromPayload(ticket.getPayload());
+    if (!googleProfile) return googleAuthRedirect(reply, "unverified");
+
+    const pending = JSON.parse(rawState);
+    const db = await pool.connect();
+    let sessionToken;
+    try {
+      await db.query("BEGIN");
+      const existing = await db.query("SELECT player_id FROM google_identities WHERE google_sub = $1 FOR UPDATE", [googleProfile.subject]);
+      let playerId;
+      if (existing.rows[0]) {
+        playerId = existing.rows[0].player_id;
+        await db.query(
+          "UPDATE google_identities SET email = $2, display_name = $3, avatar_url = $4, updated_at = now() WHERE google_sub = $1",
+          [googleProfile.subject, googleProfile.email, googleProfile.displayName, googleProfile.avatarUrl],
+        );
+      } else {
+        const guest = await db.query("SELECT id FROM players WHERE id = $1", [pending.playerId]);
+        if (!guest.rows[0]) throw new Error("Guest profile expired before Google sign-in completed.");
+        const linked = await db.query("SELECT google_sub FROM google_identities WHERE player_id = $1", [pending.playerId]);
+        if (linked.rows[0]) throw new Error("This profile is already linked to another Google account.");
+        playerId = pending.playerId;
+        await db.query(
+          "INSERT INTO google_identities (google_sub, player_id, email, display_name, avatar_url) VALUES ($1, $2, $3, $4, $5)",
+          [googleProfile.subject, playerId, googleProfile.email, googleProfile.displayName, googleProfile.avatarUrl],
+        );
+      }
+
+      sessionToken = randomBytes(32).toString("base64url");
+      const tokenHash = createHash("sha256").update(sessionToken).digest("hex");
+      await db.query(
+        "INSERT INTO auth_sessions (token_hash, player_id, expires_at) VALUES ($1, $2, now() + ($3 * interval '1 second'))",
+        [tokenHash, playerId, googleSessionTtlSeconds],
+      );
+      await db.query("COMMIT");
+    } catch (error) {
+      await db.query("ROLLBACK");
+      throw error;
+    } finally {
+      db.release();
+    }
+
+    reply.header("Set-Cookie", googleSessionCookie(sessionToken));
+    return googleAuthRedirect(reply, "success");
+  } catch (error) {
+    request.log.warn({ type: error?.name ?? "GoogleAuthError" }, "Google sign-in failed");
+    return googleAuthRedirect(reply, "failed");
+  }
+});
+
+app.post("/v1/auth/logout", async (request, reply) => {
+  const sessionToken = readCookie(request.headers.cookie, googleSessionCookieName);
+  if (sessionToken) {
+    const tokenHash = createHash("sha256").update(sessionToken).digest("hex");
+    await pool.query("DELETE FROM auth_sessions WHERE token_hash = $1", [tokenHash]);
+  }
+  return reply.header("Set-Cookie", clearGoogleSessionCookie()).send({ signedOut: true });
 });
 
 app.patch("/v1/me/country", async () => {
@@ -472,8 +609,8 @@ app.patch("/v1/me/country", async () => {
 });
 
 app.get("/v1/me", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request));
-  return { playerId: player.id, countryCode: player.country_code, activeMatchId: await activeMatchFor(player.id), pendingInvite: await pendingInviteFor(player.id), ratings: await getPlayerRatings(player.id) };
+  const player = await resolvePlayer(request);
+  return { playerId: player.id, countryCode: player.country_code, identity: player.identity, googleProfile: player.googleProfile, activeMatchId: await activeMatchFor(player.id), pendingInvite: await pendingInviteFor(player.id), ratings: await getPlayerRatings(player.id) };
 });
 
 app.get("/v1/leaderboard", async (request) => {
@@ -487,12 +624,12 @@ app.get("/v1/leaderboard", async (request) => {
 });
 
 app.post("/v1/matches/queue", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request), countryFromRequestIp(request));
+  const player = await resolvePlayer(request);
   return queuePlayer(player, checkMode(request.body?.mode ?? "mainstream"));
 });
 
 app.post("/v1/friends", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request), countryFromRequestIp(request));
+  const player = await resolvePlayer(request);
   const mode = checkMode(request.body?.mode ?? "mainstream");
   const locks = await acquireAllQueueLocks();
   try {
@@ -525,7 +662,7 @@ app.post("/v1/friends", async (request) => {
 });
 
 app.get("/v1/friends/:code", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request));
+  const player = await resolvePlayer(request);
   const code = String(request.params.code).replace(/[^a-f0-9]/gi, "").toUpperCase();
   const raw = await redis.get(`friend:invite:${code}`);
   if (!raw) throw fail(404, "invite_not_found", "This friend invite expired or does not exist.");
@@ -535,7 +672,7 @@ app.get("/v1/friends/:code", async (request) => {
 });
 
 app.post("/v1/friends/:code/join", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request), countryFromRequestIp(request));
+  const player = await resolvePlayer(request);
   const code = String(request.params.code).replace(/[^a-f0-9]/gi, "").toUpperCase();
   if (code.length !== 8) throw fail(400, "invalid_invite", "Enter the 8-character invite code.");
   await cancelPendingInviteFor(player.id, code);
@@ -586,7 +723,7 @@ app.post("/v1/friends/:code/join", async (request) => {
 });
 
 app.delete("/v1/friends/:code", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request));
+  const player = await resolvePlayer(request);
   const code = String(request.params.code).replace(/[^a-f0-9]/gi, "").toUpperCase();
   const lockKey = `friend:lock:${code}`;
   const lockToken = randomUUID();
@@ -681,7 +818,7 @@ async function queuePlayer(player, mode) {
 }
 
 app.delete("/v1/matches/queue", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request));
+  const player = await resolvePlayer(request);
   const mode = checkMode(request.query.mode ?? "mainstream");
   await redis.zRem(`matchmaking:queue:${mode}`, player.id);
   await redis.del(`matchmaking:result:${mode}:${player.id}`);
@@ -689,12 +826,12 @@ app.delete("/v1/matches/queue", async (request) => {
 });
 
 app.get("/v1/matches/:id", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request));
+  const player = await resolvePlayer(request);
   return matchSnapshot(request.params.id, player.id);
 });
 
 app.post("/v1/matches/:id/forfeit", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request));
+  const player = await resolvePlayer(request);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -735,7 +872,7 @@ async function rematchState(match, playerId) {
 }
 
 app.get("/v1/matches/:id/rematch", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request));
+  const player = await resolvePlayer(request);
   const result = await pool.query("SELECT * FROM matches WHERE id = $1", [request.params.id]);
   const match = result.rows[0];
   if (!match) throw fail(404, "match_not_found", "Match not found.");
@@ -745,7 +882,7 @@ app.get("/v1/matches/:id/rematch", async (request) => {
 });
 
 app.post("/v1/matches/:id/rematch", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request));
+  const player = await resolvePlayer(request);
   const result = await pool.query("SELECT * FROM matches WHERE id = $1", [request.params.id]);
   const match = result.rows[0];
   if (!match) throw fail(404, "match_not_found", "Match not found.");
@@ -801,7 +938,7 @@ app.post("/v1/matches/:id/rematch", async (request) => {
 });
 
 app.post("/v1/matches/:id/answers", async (request) => {
-  const player = await ensurePlayer(readDeviceId(request));
+  const player = await resolvePlayer(request);
   const { roundIndex, optionIndex } = request.body ?? {};
   const idempotencyKey = request.headers["idempotency-key"];
   if (!Number.isInteger(roundIndex) || !Number.isInteger(optionIndex) || typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 120) {

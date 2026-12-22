@@ -19,6 +19,10 @@ The API reads `READ_ACCESS_TOKEN` first and `KEY` as a fallback. Redis cache-asi
 
 The app displays the TMDB attribution below the game. TMDB data and images remain subject to TMDB's terms and attribution requirements. The supplied image paths are preview material, not a license grant for commercial use.
 
+## Google-linked profiles
+
+Players can continue as guests or sign in with Google to use the same player ratings and match history across devices. The API verifies Google OpenID Connect tokens and stores Google subject/email/profile metadata plus hashed, expiring session tokens. Configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` only in the API server's `.env` (mode `0600`), and set `GOOGLE_REDIRECT_URI=https://cinemaleague.drepram.com/v1/auth/google/callback`. In Google Cloud Console, add `https://cinemaleague.drepram.com` as an authorized origin and that callback URL as an authorized redirect URI. Restart the API with `pm2 restart cinenations-api --update-env` after configuring credentials. Without those values, the app keeps guest play available and displays Google sign-in as not configured.
+
 Country and territory names and flags use the `world-countries` dataset (250 entries).
 
 ## Checks
@@ -29,9 +33,26 @@ pnpm exec tsc --noEmit
 pnpm build
 ```
 
+## Read-only production load test
+
+```sh
+pnpm load-test
+```
+
+The ramp tests the homepage, `/health`, and public leaderboards with up to 1,000 parallel workers. It uses synthetic device IDs and does not create players, matches, answers, or rating changes. The test stops early if network, 5xx, or rate-limit failures exceed 5%. Example larger run: `pnpm load-test --levels=500,750,1000 --stage-seconds=10 --interval-ms=1000`.
+
 ## CI/CD
 
 `.github/workflows/deploy.yml` runs on pushes to `main` and supports manual dispatch. It runs lint, frontend/API tests, type checks, and a production build before deploying the API to the VPS and the static frontend to Cloudflare Pages. Configure these GitHub Actions secrets before the first workflow run: `CLOUDFLARE_API_TOKEN` (Pages write), `CLOUDFLARE_ACCOUNT_ID` (the workflow also accepts `CLOUDFLARE_API_ID`), `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, and `DEPLOY_KNOWN_HOSTS`. `NEXT_PUBLIC_POSTHOG_KEY` is optional; without it, analytics remains disabled in the build.
+
+## Google sign-in setup
+
+Google sign-in is optional and stays disabled until the API has credentials. In Google Cloud Console, create an OAuth client of type **Web application** and authorize this origin and callback:
+
+- Authorized origin: `https://cinemaleague.drepram.com`
+- Authorized redirect URI: `https://cinemaleague.drepram.com/v1/auth/google/callback`
+
+Add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` to `/home/andre/cinenations/.env` on the VPS (mode `0600`), then run `pm2 restart cinenations-api --update-env`. Keep the client secret on the API server; it is not needed in GitHub Actions or the Pages build.
 
 ## API, Redis, and PostgreSQL
 

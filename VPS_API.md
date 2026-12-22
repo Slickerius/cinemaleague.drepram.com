@@ -35,9 +35,11 @@ This stays a modular monolith. A queue broker or multiple API services is not ne
 
 TMDB refresh uses cache-aside and a Redis lock so concurrent catalogue misses cause one refresh. TMDB calls pass through a shared Redis token bucket. If TMDB is unavailable, the service serves the last successful combined catalogue. Redis is not the source of truth for player ratings or completed matches.
 
-## Device guest identity
+## Player identity and Google sign-in
 
-The browser creates a UUID once and sends it in `X-Device-ID`. The API hashes it before storage and upserts a `players` row. There is no Google, email, OAuth, or account-registration flow. Clearing browser storage creates a new guest identity. A device ID is an identifier, not a secure credential; the API still validates answers and calculates all scores server-side. Rate limiting uses a hash of the device ID, or client IP when the header is absent.
+Guests keep a random UUID in browser local storage; the API hashes it and uses it to resolve the guest player. Optional Google OAuth links that player to Google's stable subject identifier. The API stores a verified email and optional display name/avatar, plus a hashed 30-day session token in `auth_sessions`. The raw OAuth session token is sent only as a secure, HttpOnly, SameSite=Lax cookie. On another device, signing in with the same Google identity resolves the same `players` row and ratings. The API never receives or stores a Google password and never links identities by email alone. A device ID by itself is not an authorization credential; the server still validates match membership, answers, and scores.
+
+Google sign-in is enabled only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are configured in the private VPS `.env`. Register `https://cinemaleague.drepram.com/v1/auth/google/callback` as an authorized redirect URI and `https://cinemaleague.drepram.com` as an authorized origin. Clearing local storage does not delete the Google-linked profile or server records.
 
 The API returns a player Elo row for each mode. Player Elo and country Elo are separate. Country membership is snapshotted on each match.
 
@@ -68,8 +70,11 @@ Sixteen background opponents are seeded across major ranking countries and regio
 |---|---|
 | `GET /health` | PostgreSQL and Redis readiness |
 | `POST /v1/guest/session` | Create or return the device guest and its per-mode ratings |
+| `POST /v1/auth/google/start` | Begin Google OAuth and bind OAuth state to the current guest profile |
+| `GET /v1/auth/google/callback` | Verify Google identity, link/resolve the player, and set a session cookie |
+| `POST /v1/auth/logout` | Revoke the current Google session |
 | `PATCH /v1/me/country` | Deprecated; returns `410 country_auto_detected` because country is IP-derived |
-| `GET /v1/me` | Device ratings and local profile identity |
+| `GET /v1/me` | Guest/Google-linked profile identity and per-mode ratings |
 | `POST /v1/matches/queue` | Join the stranger queue or return the paired match ID |
 | `DELETE /v1/matches/queue?mode=...` | Leave the queue |
 | `POST /v1/friends` | Create a 30-minute friend invite for a mode and country |

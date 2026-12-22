@@ -12,6 +12,7 @@
     "check:catalog": "node scripts/check-catalog.mjs",
     "audit:production-countries": "node scripts/audit-production-countries.mjs",
     "sync:imdb-countries": "node scripts/sync-imdb-country-origins.mjs",
+    "load-test": "node scripts/load-test.mjs",
     "pages:dev": "wrangler pages dev out --ip 127.0.0.1 --port 8788",
     "deploy:pages": "pnpm build && wrangler pages deploy out --project-name cinema-nations --branch main"
   },

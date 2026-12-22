@@ -36,6 +36,7 @@ type LiveState = {
 };
 type RatingChange = { before: number; after: number; delta: number };
 type RematchProposal = { mode: GameMode; yourMode: GameMode | null; opponentMode: GameMode | null; modeMismatch: boolean; youRequested: boolean; opponentRequested: boolean };
+type GoogleProfile = { email: string; displayName: string | null; avatarUrl: string | null };
 
 const countryCodes = new Map(countries.map((item) => [item.name.common, item.cca2.toLowerCase()]));
 const canonicalHost = "cinemaleague.drepram.com";
@@ -92,6 +93,9 @@ function RoundReviewCard({ review, youCountry, opponentCountry }: { review: Roun
 export default function CinemaLeague() {
   const [mode, setMode] = useState<GameMode>("mixed");
   const [country, setCountry] = useState("");
+  const [googleProfile, setGoogleProfile] = useState<GoogleProfile | null>(null);
+  const [googleAuthStatus, setGoogleAuthStatus] = useState<"checking" | "available" | "not-configured" | "unavailable">("checking");
+  const [authBusy, setAuthBusy] = useState(false);
   const [screen, setScreen] = useState<Screen>("home");
   const [roundIndex, setRoundIndex] = useState(0);
   const [seconds, setSeconds] = useState(15);
@@ -213,6 +217,16 @@ export default function CinemaLeague() {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("google");
+    if (!result) return;
+    setNotice(result === "success" ? "Your Google profile is ready across devices." : result === "cancelled" ? "Google sign-in was cancelled." : "Google sign-in could not be completed. Try again.");
+    params.delete("google");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, []);
+
+  useEffect(() => {
     if (legacyHosts.has(window.location.hostname.toLowerCase())) return;
     window.localStorage.removeItem("cinenations-country");
     window.localStorage.removeItem("cinenations-country-manual");
@@ -272,6 +286,43 @@ export default function CinemaLeague() {
     }
   };
 
+  const signInWithGoogle = async () => {
+    if (googleAuthStatus !== "available") return setNotice(googleAuthStatus === "not-configured" ? "Google sign-in is not configured yet." : "Your profile is still loading. Try again in a moment.");
+    if (!apiBase || !deviceId) return setNotice("Your guest profile is still loading. Try again in a moment.");
+    setAuthBusy(true);
+    setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/v1/auth/google/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-ID": deviceId },
+        body: "{}",
+      });
+      const result = await response.json();
+      if (!response.ok || typeof result.authorizationUrl !== "string") throw new Error(result.message ?? "Google sign-in could not be started.");
+      window.location.assign(result.authorizationUrl);
+    } catch (error) {
+      setAuthBusy(false);
+      setNotice(error instanceof Error ? error.message : "Google sign-in could not be started.");
+    }
+  };
+
+  const signOutFromGoogle = async () => {
+    if (!apiBase || !deviceId) return setNotice("Your profile is still loading. Try again in a moment.");
+    setAuthBusy(true);
+    try {
+      const response = await fetch(`${apiBase}/v1/auth/logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-ID": deviceId },
+        body: "{}",
+      });
+      if (!response.ok) throw new Error("Could not sign out of Google.");
+      window.location.reload();
+    } catch (error) {
+      setAuthBusy(false);
+      setNotice(error instanceof Error ? error.message : "Could not sign out of Google.");
+    }
+  };
+
   useEffect(() => {
     if (!apiBase || !deviceId) return;
     let stopped = false;
@@ -285,9 +336,14 @@ export default function CinemaLeague() {
       if (stopped) return;
       setApiPlayerId(session.playerId);
       setApiRatings(session.ratings ?? {});
+      setGoogleProfile(session.googleProfile ?? null);
+      setGoogleAuthStatus(session.googleAuthAvailable === true ? "available" : "not-configured");
       if (session.countryCode) setCountry(session.countryCode);
     }).catch(() => {
-      if (!stopped) setApiPlayerId("");
+      if (!stopped) {
+        setApiPlayerId("");
+        setGoogleAuthStatus("unavailable");
+      }
     });
     return () => { stopped = true; };
   }, [apiBase, deviceId]);
@@ -1025,6 +1081,7 @@ export default function CinemaLeague() {
         <nav className={mobileNavOpen ? "mobile-nav-open" : ""} aria-label="Main navigation">
           {screen === "home" ? <><a href="#modes" onClick={() => setMobileNavOpen(false)}>Trivia</a><a href="#device-stats" onClick={() => setMobileNavOpen(false)}>Your stats</a><a href="#table" onClick={() => setMobileNavOpen(false)}>Country table</a></> : <a href="#top" onClick={(event) => { event.preventDefault(); setMobileNavOpen(false); void replay(); }}>Home</a>}
         </nav>
+        {screen === "home" && <button className={`header-profile-button ${googleProfile ? "profile-signed-in" : ""}`} type="button" aria-label={googleProfile ? "Sign out of Google" : "Sign in with Google"} title={googleProfile?.email ?? "Google profile"} disabled={authBusy || (!googleProfile && googleAuthStatus !== "available")} onClick={() => void (googleProfile ? signOutFromGoogle() : signInWithGoogle())}>{authBusy ? "Working…" : googleProfile ? "Sign out" : googleAuthStatus === "checking" ? "Checking…" : googleAuthStatus === "unavailable" ? "Unavailable" : googleAuthStatus === "not-configured" ? "Set up sign-in" : "Sign in"}</button>}
         {screen === "home" && <button className={`home-music-toggle ${musicPlaybackActive ? "audio-enabled" : ""}`} type="button" data-audio-toggle="music" aria-label={musicToggleLabel} aria-pressed={musicPlaybackActive} title={musicToggleLabel} disabled={!audioPreferencesLoaded} onClick={toggleMusic}><span aria-hidden="true">♫</span></button>}
         <button className="nav-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? "×" : "☰"}</button>
       </header>
