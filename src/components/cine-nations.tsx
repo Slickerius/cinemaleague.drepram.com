@@ -7,6 +7,7 @@ import countries from "world-countries";
 import BrandMark from "@/components/brand-mark";
 import { trackAnalytics } from "@/lib/analytics";
 import { modes, type BaseGameMode, type GameMode } from "@/lib/game";
+import { appendShareUrl, buildShareMessage as makeShareMessage } from "@/lib/share-copy";
 
 const MUSIC_VOLUME = 0.1;
 
@@ -39,6 +40,7 @@ type RematchProposal = { mode: GameMode; yourMode: GameMode | null; opponentMode
 type GoogleProfile = { email: string; displayName: string | null; avatarUrl: string | null };
 
 const countryCodes = new Map(countries.map((item) => [item.name.common, item.cca2.toLowerCase()]));
+const countryFlagEmojis = new Map(countries.map((item) => [item.cca2.toLowerCase(), item.flag]));
 const canonicalHost = "cinemaleague.drepram.com";
 const legacyHosts = new Set(["cinenations.drepram.com", "cl.drepram.com"]);
 const migrationHashPrefix = "#cinema-league-migrate=";
@@ -69,6 +71,11 @@ function CountryFlag({ country, className = "" }: { country: string; className?:
   if (!country) return null;
   const code = historicalFlagCodes[country] ?? countryCodes.get(country) ?? "un";
   return <span className={`fi fi-${code} country-flag-svg ${className}`} role="img" aria-label={`${country} flag`} />;
+}
+
+function countryFlagEmoji(country: string) {
+  const code = historicalFlagCodes[country] ?? countryCodes.get(country);
+  return code ? countryFlagEmojis.get(code) ?? "" : "";
 }
 
 function RoundReviewCard({ review, youCountry, opponentCountry }: { review: RoundReview; youCountry: string; opponentCountry: string }) {
@@ -146,6 +153,7 @@ export default function CinemaLeague() {
   const wrongSoundRef = useRef<HTMLAudioElement>(null);
   const matchWinSoundRef = useRef<HTMLAudioElement>(null);
   const lastTimerCueRef = useRef<number | null>(null);
+  const shareTemplateIndexRef = useRef(0);
   const selectedMode = modes.find((item) => item.id === mode) ?? modes[0];
   const categoryRematchUpdatePending = resultModeEdited && (!rematchProposal?.yourMode || mode !== rematchProposal.yourMode);
   const rematchProposalText = (() => {
@@ -827,47 +835,45 @@ export default function CinemaLeague() {
   };
 
   const shareInvite = async () => {
-    const text = "Join my Cinema League friend match.";
+    const text = appendShareUrl("🎬 Join my Cinema League friend match.", friendInviteLink);
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Cinema League friend match", text, url: friendInviteLink });
+        await navigator.share({ text });
         trackAnalytics("friend_invite_shared", { destination: "system_share" });
         return;
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
       }
     }
-    await copyLink(friendInviteLink, "Invite link copied.");
+    await copyLink(text, "Invite copied. Ready to share.");
     trackAnalytics("friend_invite_shared", { destination: "clipboard" });
   };
 
-  const shareScoreline = `${country} ${score} pts (${correctCount}/5) vs ${opponent} ${opponentScore} pts (${opponentCorrectCount}/5)`;
+  const buildShareMessage = () => {
+    const template = makeShareMessage({ country, opponent, countryFlag: countryFlagEmoji(country), opponentFlag: countryFlagEmoji(opponent), score, opponentScore, correctCount, opponentCorrectCount }, shareTemplateIndexRef.current);
+    shareTemplateIndexRef.current += 1;
+    return template;
+  };
 
   const shareResult = async () => {
-    const message = `I just put ${country}'s film knowledge to the test 🎬 ${shareScoreline}. Can your country do better?`;
+    const message = appendShareUrl(buildShareMessage(), `${window.location.origin}/`);
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Cinema League match result", text: message, url: window.location.origin });
+        await navigator.share({ text: message });
         trackAnalytics("result_shared", { destination: "system_share" });
         return;
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return;
       }
     }
-    await copyLink(`${message} ${window.location.origin}`, "Result copied. Ready to share.");
+    await copyLink(message, "Result copied. Ready to share.");
     trackAnalytics("result_shared", { destination: "clipboard" });
   };
 
   const shareResultToX = () => {
-    const headline = score > opponentScore
-      ? `${country} just took the cinema crown from ${opponent}.`
-      : score < opponentScore
-        ? `${opponent} just edged out ${country} in a cinema showdown.`
-        : `${country} and ${opponent} couldn't be separated in a cinema showdown.`;
-    const message = `🎬 ${headline} ${shareScoreline}. Think your country can do better?`;
+    const message = appendShareUrl(buildShareMessage(), `${window.location.origin}/`);
     const url = new URL("https://twitter.com/intent/tweet");
     url.searchParams.set("text", message);
-    url.searchParams.set("url", window.location.origin);
     trackAnalytics("result_shared", { destination: "x" });
     window.open(url.toString(), "_blank", "noopener,noreferrer");
   };
@@ -1206,7 +1212,7 @@ export default function CinemaLeague() {
       {screen === "result" && (
         <section className="result-screen">
           <span className="eyebrow dark-eyebrow">END OF SCREENING</span>
-          <h1>{liveState?.forfeited ? (liveState.youForfeited ? "You left the match." : "Your rival left. You win.") : score > opponentScore ? "A win for your country." : score === opponentScore ? "A draw on the night." : "The rival takes this one."}</h1>
+          <h1>{liveState?.forfeited ? (liveState.youForfeited ? <>You left<br />the match.</> : <>Your rival left.<br />You win.</>) : score > opponentScore ? <>A win<br />for your country.</> : score === opponentScore ? <>A draw<br />on the night.</> : <>The rival<br />takes this one.</>}</h1>
           <div className="result-score"><span><CountryFlag country={country} className="result-country-flag" />{country}</span><strong>{score} <i>—</i> {opponentScore}</strong><span><CountryFlag country={opponent} className="result-country-flag" />{opponent}</span></div>
           <p className="result-note">You got {correctCount} of 5 right and scored {score} speed points.{liveState?.forfeited && liveState.rated !== false && liveState.youForfeited ? " Leaving a ranked match counts as a loss." : ""}</p>
           <p className="result-rating-note">{liveState?.rated === false ? "Friendly match · ratings unchanged." : liveState?.ratingReason === "pair_limit" ? "This match was completed while the old repeat-opponent rating limit was active, so ratings did not change." : liveState?.forfeited && liveState.youForfeited ? "Your Elo loss was doubled for leaving the match." : ratingChange ? `Your Elo: ${ratingChange.before} → ${ratingChange.after} (${ratingChange.delta > 0 ? "+" : ""}${ratingChange.delta}).` : "Your match rating has been recorded."}</p>
