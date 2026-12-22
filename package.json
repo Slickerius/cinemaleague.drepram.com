@@ -1,0 +1,39 @@
+{
+  "name": "cinema-nations",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/check-catalog.mjs",
+    "start": "next start",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check:catalog": "node scripts/check-catalog.mjs",
+    "audit:production-countries": "node scripts/audit-production-countries.mjs",
+    "sync:imdb-countries": "node scripts/sync-imdb-country-origins.mjs",
+    "pages:dev": "wrangler pages dev out --ip 127.0.0.1 --port 8788",
+    "deploy:pages": "pnpm build && wrangler pages deploy out --project-name cinema-nations"
+  },
+  "dependencies": {
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/dm-serif-display": "^5.3.1",
+    "flag-icons": "^7.9.0",
+    "next": "15.5.16",
+    "posthog-js": "^1.467.3",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "world-countries": "^5.1.0"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.2.0",
+    "@types/node": "^20.17.12",
+    "@types/react": "19.0.10",
+    "@types/react-dom": "19.0.4",
+    "eslint": "^9.17.0",
+    "eslint-config-next": "15.5.16",
+    "playwright": "^1.66.1",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9",
+    "wrangler": "4.176.0"
+  }
+}

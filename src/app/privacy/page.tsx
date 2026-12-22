@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import LegalPage from "@/components/legal-page";
+
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "How CineNations handles guest device identifiers, match data, ratings, and third-party services.",
+};
+
+export default function PrivacyPolicyPage() {
+  return <LegalPage
+    title="Privacy policy"
+    introduction="CineNations is a film-quiz game that you can play without creating an account. This policy explains what information the service uses to run matches, keep ratings, and protect the service."
+    sections={[
+      {
+        heading: "No account or sign-in",
+        paragraphs: [
+          "CineNations does not currently offer accounts, passwords, email sign-in, Google sign-in, public player profiles, chat, or follows. Your player identity is a random device ID stored in this browser’s local storage. It is a pseudonymous identifier, not an account or a secure credential.",
+          "If you clear this site’s local storage or use another browser/device, CineNations creates a different guest identity. Ratings and match history associated with the previous device ID do not transfer automatically. Clearing local storage does not delete records already held by the service.",
+        ],
+      },
+      {
+        heading: "Information used for gameplay",
+        bullets: [
+          "A one-way hash of the device ID, the country you play for, and player rating/statistics for each game mode.",
+          "Match mode, country snapshots, timestamps, scores, answer option indexes, whether each answer was correct, points, round deadlines, match results, and forfeits. Answers are stored as quiz selections; the game does not ask you to type a free-form answer.",
+          "Friend invite codes and their match status. An unmatched invite expires after 30 minutes. Matchmaking queue entries are temporary and expire after about two minutes.",
+          "The country may be suggested from the country code supplied by the hosting network. You can select another country in the game.",
+        ],
+      },
+      {
+        heading: "How we use this information",
+        paragraphs: [
+          "We use the device identifier to recognize the same guest browser, return its ratings, pair players, authorize match snapshots, and apply rate limits. We use answers and match records to calculate scores, settle player and country ratings, show results, enforce the ranked-match rules, and prevent duplicate or overlapping matches.",
+          "Ranked matches affect ratings. Friend matches and bot-vs-bot scrimmages are unranked. A player leaderboard entry appears after five rated games in that mode. Country ratings appear after a ranked match between different countries. Repeated ranked matches between the same pair are limited.",
+        ],
+      },
+      {
+        heading: "Browser storage and server logs",
+        paragraphs: [
+          "The browser stores the guest device ID and country preference in local storage. CineNations does not use an account sign-in cookie.",
+          "When PostHog is configured, CineNations sends limited product events such as app opens, selected game mode, match starts/completions, answer submissions by round number, invite actions, and sharing. These events do not include the guest device ID, match ID, invite code, selected answer text, or country. PostHog uses a pseudonymous browser identifier to distinguish visitors and associate events from the same browser. Analytics respects the browser’s Do Not Track setting; automatic click capture and session recordings are disabled.",
+          "The API receives the device ID in a request header and stores its hash rather than the raw ID in the player database. The server and hosting infrastructure may process connection IP addresses and request metadata for rate limiting, security, reliability, and operational logs. These values are not shown as a public player profile.",
+        ],
+      },
+      {
+        heading: "Service providers and third parties",
+        bullets: [
+          "Cloudflare Pages serves the website. The game API and its PostgreSQL/Redis services run on a separate server.",
+          "Google Tag Manager is loaded by the site. Tags configured in that container may collect page or event data and may use their own cookies or identifiers. The providers used by those tags handle data under their own privacy terms.",
+          "PostHog provides product analytics when configured for the deployment. Its analytics service receives the event data described above and may store a pseudonymous browser identifier. PostHog’s handling of that data is subject to its privacy terms.",
+          "TMDB provides film metadata and images. Some film backdrop images are requested by your browser from TMDB’s image service, which receives the usual request information such as your IP address. CineNations is not endorsed or certified by TMDB.",
+          "If you choose Share or Share to X, the result text and site link are passed to the system share target or X, as selected by you.",
+        ],
+      },
+      {
+        heading: "Retention and requests",
+        paragraphs: [
+          "Player ratings, country ratings, completed match records, and answer records are stored in the service database. There is no automatic deletion schedule or in-app account deletion control at this time. Temporary invite codes, matchmaking entries, and cached film data expire separately as described above.",
+          "For a privacy question or a request about records linked to your guest browser, contact contact@drepram.com or message @drepram on X at https://x.com/drepram. Because there is no account or email identity, we may need details such as the country, game mode, and approximate match date to locate a record. Do not send passwords or other sensitive information; CineNations does not ask for them.",
+        ],
+      },
+      {
+        heading: "Changes to this policy",
+        paragraphs: [
+          "We may update this policy when the service or its data practices change. The updated date at the top of this page indicates the latest revision.",
+        ],
+      },
+    ]}
+  />;
+}

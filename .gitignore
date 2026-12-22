@@ -1,0 +1,16 @@
+node_modules
+.next
+.wrangler
+.cache
+.turbo
+.vercel
+out
+coverage
+*.tsbuildinfo
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+reports/production-country-audit.json
+reports/production-country-audit.csv

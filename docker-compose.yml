@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cinenations
+      POSTGRES_USER: cinenations
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cine-local-pass}
+    volumes:
+      - cinenations-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cinenations -d cinenations"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    volumes:
+      - cinenations-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ./api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 4100
+      DATABASE_URL: postgres://cinenations:${POSTGRES_PASSWORD:-cine-local-pass}@postgres:5432/cinenations
+      REDIS_URL: redis://redis:6379
+      READ_ACCESS_TOKEN: ${READ_ACCESS_TOKEN:-}
+      KEY: ${KEY:-}
+      APP_ORIGINS: ${APP_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:8788,https://cinema-nations.pages.dev}
+      TMDB_RATE_PER_SECOND: ${TMDB_RATE_PER_SECOND:-4}
+      TMDB_BURST: ${TMDB_BURST:-10}
+    ports:
+      - "127.0.0.1:4100:4100"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+
+volumes:
+  cinenations-postgres:
+  cinenations-redis:

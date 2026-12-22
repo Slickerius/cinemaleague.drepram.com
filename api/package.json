@@ -1,0 +1,25 @@
+{
+  "name": "cinenations-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "smoke": "node test/smoke.mjs",
+    "bots:seed": "node scripts/seed-bots.mjs",
+    "bots:manager": "node scripts/bot-manager.mjs"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.1.0",
+    "dotenv": "^16.4.7",
+    "fastify": "^5.6.2",
+    "pg": "^8.16.3",
+    "redis": "^5.8.2",
+    "world-countries": "^5.1.0"
+  }
+}
