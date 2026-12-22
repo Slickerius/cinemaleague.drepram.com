@@ -23,8 +23,8 @@ The ramp stops early if a stage sees more than 5% network, 5xx, or rate-limit fa
 const target = new URL(options.target ?? "https://cinemaleague.drepram.com");
 if (target.protocol !== "https:") throw new Error("The production load test requires an HTTPS target.");
 const levels = (options.levels ?? "10,25,50,100,200,300,400").split(",").map(Number);
-if (!levels.length || levels.some((level) => !Number.isInteger(level) || level < 1 || level > 1000)) {
-  throw new Error("Worker levels must be whole numbers from 1 to 1000.");
+if (!levels.length || levels.some((level) => !Number.isInteger(level) || level < 1 || level > 10000)) {
+  throw new Error("Worker levels must be whole numbers from 1 to 10000.");
 }
 const stageSeconds = positiveInteger(options.stageSeconds ?? "10", "stage-seconds");
 const intervalMs = positiveInteger(options.intervalMs ?? "500", "interval-ms");
@@ -34,16 +34,18 @@ const routes = [
   { name: "country-leaderboard", path: "/v1/leaderboard?scope=countries&mode=mixed&limit=10" },
   { name: "player-leaderboard", path: "/v1/leaderboard?scope=players&mode=mixed&limit=10" },
 ];
-const agent = new https.Agent({ keepAlive: true, maxSockets: 1100, maxFreeSockets: 200 });
+const agent = new https.Agent({ keepAlive: true, maxSockets: 11000, maxFreeSockets: 200 });
 
 function request(path, deviceId) {
   const url = new URL(path, target);
   const startedAt = performance.now();
   return new Promise((resolveRequest) => {
     let settled = false;
+    let requestDeadline;
     const finish = (result) => {
       if (settled) return;
       settled = true;
+      clearTimeout(requestDeadline);
       resolveRequest({ ...result, latencyMs: performance.now() - startedAt });
     };
     const req = https.request(url, {
@@ -59,8 +61,12 @@ function request(path, deviceId) {
       res.resume();
       res.on("end", () => finish({ status, error: null }));
     });
-    req.setTimeout(12000, () => req.destroy(new Error("request timeout")));
-    req.on("error", (error) => finish({ status: 0, error: error.message }));
+    requestDeadline = setTimeout(() => {
+      const error = new Error("request deadline exceeded");
+      req.destroy(error);
+      finish({ status: 0, error: error.message });
+    }, 10000);
+    req.on("error", (error) => finish({ status: 0, error: `${error.code ?? "network-error"}: ${error.message || String(error)}` }));
     req.end();
   });
 }
@@ -86,16 +92,22 @@ async function runStage(workers) {
       const result = await request(route.path, deviceId);
       results.push({ ...result, route: route.name });
       perRoute[route.name].requests += 1;
-      const statusKey = result.error ? "network-error" : String(result.status);
+      const statusKey = result.error || result.status === 0 ? "network-error" : String(result.status);
       perRoute[route.name].statuses[statusKey] = (perRoute[route.name].statuses[statusKey] ?? 0) + 1;
       await new Promise((resolveDelay) => setTimeout(resolveDelay, intervalMs));
     }
   }));
 
   const elapsedSeconds = Math.max(0.001, (Date.now() - stageStart) / 1000);
-  const failures = results.filter((result) => result.error || result.status === 429 || result.status >= 500).length;
+  const failures = results.filter((result) => result.error || result.status === 0 || result.status === 429 || result.status >= 500).length;
   const successes = results.filter((result) => result.status >= 200 && result.status < 300).length;
-  const latencies = results.filter((result) => !result.error).map((result) => result.latencyMs);
+  const latencies = results.filter((result) => !result.error && result.status > 0).map((result) => result.latencyMs);
+  const networkErrorTypes = {};
+  for (const result of results) {
+    if (!result.error) continue;
+    const errorType = result.error.split(":", 1)[0];
+    networkErrorTypes[errorType] = (networkErrorTypes[errorType] ?? 0) + 1;
+  }
   const summary = {
     workers,
     requests: results.length,
@@ -103,6 +115,7 @@ async function runStage(workers) {
     successRatePercent: Number((successes / Math.max(1, results.length) * 100).toFixed(2)),
     failures,
     failureRatePercent: Number((failures / Math.max(1, results.length) * 100).toFixed(2)),
+    networkErrorTypes,
     latencyMs: {
       p50: Math.round(percentile(latencies, 0.5)),
       p95: Math.round(percentile(latencies, 0.95)),

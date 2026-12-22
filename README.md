@@ -39,7 +39,7 @@ pnpm build
 pnpm load-test
 ```
 
-The ramp tests the homepage, `/health`, and public leaderboards with up to 1,000 parallel workers. It uses synthetic device IDs and does not create players, matches, answers, or rating changes. The test stops early if network, 5xx, or rate-limit failures exceed 5%. Example larger run: `pnpm load-test --levels=500,750,1000 --stage-seconds=10 --interval-ms=1000`.
+The ramp tests the homepage, `/health`, and public leaderboards with up to 10,000 parallel workers. It uses synthetic device IDs and does not create players, matches, answers, or rating changes. The test stops early if network, 5xx, or rate-limit failures exceed 5%. Example larger run: `pnpm load-test --levels=1000,2500,5000,10000 --stage-seconds=8 --interval-ms=1000`.
 
 ## CI/CD
 
