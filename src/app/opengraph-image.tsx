@@ -1,32 +1,51 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "Cinema League — Which country knows cinema best?";
+export const alt = "Cinema League — a worldwide country-vs-country film quiz";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const dynamic = "force-static";
 
-export default function OpenGraphImage() {
+export default async function OpenGraphImage() {
+  const [displayFont, sansFont] = await Promise.all([
+    readFile(join(process.cwd(), "node_modules/@fontsource/young-serif/files/young-serif-latin-400-normal.woff")),
+    readFile(join(process.cwd(), "node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff")),
+  ]);
+
   return new ImageResponse(
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "58px 70px", color: "#f4f0df", background: "radial-gradient(circle at 78% 26%, #3b4560 0, #252d40 38%, #171d2b 100%)", fontFamily: "Arial, sans-serif" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 25, fontWeight: 700, letterSpacing: "-1px" }}>
-        <svg width="54" height="54" viewBox="0 0 64 64" style={{ display: "flex" }}>
-          <rect x="3" y="3" width="58" height="58" rx="16" fill="none" stroke="#f4f0df" strokeWidth="2" />
-          <path d="M15 15h34l-4 9H11z" fill="none" stroke="#e9d268" strokeWidth="2.5" strokeLinejoin="round" />
-          <circle cx="32" cy="41" r="14" fill="none" stroke="#f4f0df" strokeWidth="2.5" />
-          <path d="M18 41h28M32 27c-4 4-6 8-6 14s2 10 6 14m0-28c4 4 6 8 6 14s-2 10-6 14" fill="none" stroke="#f4f0df" strokeWidth="2" />
+    <div style={{ width: 1200, height: 630, display: "flex", background: "radial-gradient(ellipse at 50% 0%, #39445e 0%, #252d40 46%, #171d2b 100%)" }}>
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 1064, height: 540, margin: "52px 68px 38px", color: "#f4f0df", fontFamily: "DM Sans" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 25, fontWeight: 700, letterSpacing: "-1px" }}>
+        <svg width="48" height="48" viewBox="0 0 40 40">
+          <rect x="4" y="4" width="32" height="32" rx="10" fill="none" stroke="#f4f0df" strokeWidth="1.6" />
+          <path d="M10 11h20l-2.2 5H7.8z" fill="none" stroke="#e9d268" strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="m14 11-2 5m9-5-2 5m9-5-2 5" stroke="#e9d268" strokeWidth="1.3" />
+          <circle cx="20" cy="24" r="8" fill="none" stroke="#f4f0df" strokeWidth="1.5" />
+          <path d="M12 24h16M20 16c-2.4 2.2-3.5 4.9-3.5 8s1.1 5.8 3.5 8m0-16c2.4 2.2 3.5 4.9 3.5 8s-1.1 5.8-3.5 8" fill="none" stroke="#f4f0df" strokeWidth="1.2" />
         </svg>
         <span>Cinema League</span>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 960 }}>
-        <div style={{ display: "flex", flexDirection: "column", fontSize: 77, lineHeight: 1.02, fontWeight: 700, letterSpacing: -5 }}>Which country<span>knows cinema best?</span></div>
-        <div style={{ display: "flex", alignItems: "center", gap: 13, color: "#e9d268", fontSize: 30 }}>
-          <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: 4 }}>A WORLDWIDE CINEMA DUEL</span>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 28, marginTop: -4 }}>
+        <div style={{ display: "flex", flexDirection: "column", fontFamily: "Young Serif", fontSize: 76, lineHeight: 1.08, letterSpacing: "-2px" }}>
+          Which country
+          <span>knows cinema best?</span>
         </div>
+        <div style={{ color: "#e9d268", fontSize: 19, fontWeight: 700, letterSpacing: "3px" }}>FIVE FILM QUESTIONS · ONE RIVAL</div>
       </div>
-      <div style={{ display: "flex", justifyContent: "flex-end", borderTop: "1px solid rgba(244,240,223,.24)", paddingTop: 18, fontSize: 18, color: "#e9d268", fontWeight: 700 }}>
-        <span>CINEMALEAGUE.DREPRAM.COM</span>
+
+      <div style={{ display: "flex", justifyContent: "flex-end", width: 1064, marginTop: 12, paddingTop: 15, borderTop: "1px solid rgba(244,240,223,.24)", color: "#e9d268", fontSize: 16, fontWeight: 700, letterSpacing: "1px" }}>
+        cinemaleague.drepram.com
+      </div>
       </div>
     </div>,
-    size,
+    {
+      ...size,
+      fonts: [
+        { name: "DM Sans", data: sansFont, weight: 700, style: "normal" },
+        { name: "Young Serif", data: displayFont, weight: 400, style: "normal" },
+      ],
+    },
   );
 }

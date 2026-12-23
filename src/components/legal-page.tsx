@@ -26,6 +26,7 @@ export default function LegalPage({
         <Link className="legal-home-link" href="/">Home</Link>
       </header>
       <article className="legal-document">
+        <p className="legal-eyebrow">Cinema League · Legal</p>
         <h1>{title}</h1>
         <p className="legal-introduction">{introduction}</p>
         <p className="legal-updated">Last updated: December 22, 2026</p>

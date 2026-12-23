@@ -24,6 +24,15 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function logBotError(context, error) {
+  if (error instanceof Error) {
+    console.error(`${context}: ${error.stack ?? `${error.name}: ${error.message}`}`);
+    if (error.cause) console.error("Caused by:", error.cause);
+    return;
+  }
+  console.error(`${context}:`, error);
+}
+
 async function callApi(path, deviceId, { method = "GET", body, idempotencyKey } = {}) {
   const headers = { "X-Device-ID": deviceId };
   if (body) headers["Content-Type"] = "application/json";
@@ -113,7 +122,7 @@ async function tryPairBot(mode, bots) {
         transferred = true;
         runningBotMatches.add(result.matchId);
         void playMatch(result.matchId, bot, filmsById)
-          .catch((error) => console.error(`Bot match error (${bot.countryCode}): ${error.name}`))
+          .catch((error) => logBotError(`Bot match error (${bot.countryCode})`, error))
           .finally(async () => {
             runningBotMatches.delete(result.matchId);
             releaseBotSlot(activeMatchSlots, slot);
@@ -171,7 +180,7 @@ async function tryStartBotSparring(bots) {
       transferred = true;
       runningBotMatches.add(joined.matchId);
       void Promise.allSettled([playMatch(joined.matchId, botA, filmsById), playMatch(joined.matchId, botB, filmsById)])
-        .then((results) => results.filter((result) => result.status === "rejected").forEach((result) => console.error(`Bot scrimmage error: ${result.reason?.name ?? "Error"}`)))
+        .then((results) => results.filter((result) => result.status === "rejected").forEach((result) => logBotError("Bot scrimmage error", result.reason)))
         .finally(async () => {
           runningBotMatches.delete(joined.matchId);
           releaseBotSlot(activeMatchSlots, slot);
@@ -217,7 +226,7 @@ async function resumeActiveBotMatches(bots) {
       runningBotMatches.add(match.id);
       transferred = true;
       void Promise.allSettled(participants.map((bot) => playMatch(match.id, bot, filmsById)))
-        .then((results) => results.filter((result) => result.status === "rejected").forEach((result) => console.error(`Resumed bot match error: ${result.reason?.name ?? "Error"}`)))
+        .then((results) => results.filter((result) => result.status === "rejected").forEach((result) => logBotError("Resumed bot match error", result.reason)))
         .finally(async () => {
           runningBotMatches.delete(match.id);
           releaseBotSlot(activeMatchSlots, slot);
@@ -236,13 +245,13 @@ try {
   while (!stopping) {
     const bots = await loadBots();
     if (bots.length) {
-      await resumeActiveBotMatches(bots).catch((error) => console.error(`Bot resume error: ${error.name}`));
+      await resumeActiveBotMatches(bots).catch((error) => logBotError("Bot resume error", error));
       for (const mode of config.modes) {
-        await tryPairBot(mode, bots).catch((error) => console.error(`Bot queue error: ${error.name}`));
+        await tryPairBot(mode, bots).catch((error) => logBotError(`Bot queue error (${mode})`, error));
         if (stopping) break;
       }
       if (!stopping && Date.now() >= nextBotSparringAt) {
-        await tryStartBotSparring(bots).catch((error) => console.error(`Bot scrimmage queue error: ${error.name}`));
+        await tryStartBotSparring(bots).catch((error) => logBotError("Bot scrimmage queue error", error));
         nextBotSparringAt = Date.now() + randomSparringDelay();
       }
     }

@@ -3,7 +3,20 @@ import LegalPage from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "How Cinema League handles guest device identifiers, match data, ratings, and third-party services.",
+  description: "How Cinema League uses guest and Google-linked profiles, match data, browser storage, and analytics.",
+  alternates: { canonical: "/privacy" },
+  openGraph: {
+    type: "article",
+    title: "Privacy policy | Cinema League",
+    description: "How Cinema League uses guest and Google-linked profiles, match data, browser storage, and analytics.",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Privacy policy | Cinema League",
+    description: "How Cinema League uses guest and Google-linked profiles, match data, browser storage, and analytics.",
+    images: ["/opengraph-image"],
+  },
 };
 
 export default function PrivacyPolicyPage() {

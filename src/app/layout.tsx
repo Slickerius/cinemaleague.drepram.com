@@ -28,7 +28,7 @@ const googleTagManagerId = "GTM-KP54QM4M";
 export const metadata: Metadata = {
   metadataBase: new URL("https://cinemaleague.drepram.com"),
   title: { default: "Cinema League — Which country knows cinema best?", template: "%s | Cinema League" },
-  description: "Five film frames. One rival. Every answer counts. Play a live worldwide cinema duel and help your country climb the Cinema League rankings.",
+  description: "Five film questions. One rival. Every answer counts for your country. Play a live worldwide cinema duel and climb the rankings.",
   alternates: { canonical: "/" },
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
   openGraph: {
@@ -36,14 +36,14 @@ export const metadata: Metadata = {
     siteName: "Cinema League",
     url: "https://cinemaleague.drepram.com/",
     title: "Cinema League — Which country knows cinema best?",
-    description: "Five film frames. One rival. Every answer counts. Play a live worldwide cinema duel.",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Cinema League — a worldwide cinema duel" }],
+    description: "Five film questions against a rival. Every answer counts for your country.",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Cinema League — Which country knows cinema best?",
-    description: "Five film frames. One rival. Every answer counts.",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Cinema League — a worldwide cinema duel" }],
+    description: "Five film questions. One rival. Every answer counts for your country.",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
   },
 };
 

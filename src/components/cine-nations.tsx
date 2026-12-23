@@ -15,7 +15,7 @@ import PlayerStats, { type ApiRating } from "@/components/player-stats";
 import RatingResult, { type RatingChange } from "@/components/rating-result";
 import { trackAnalytics } from "@/lib/analytics";
 import { modes, ROUND_DURATION_SECONDS, type BaseGameMode, type GameMode } from "@/lib/game";
-import { appendShareUrl, buildShareMessage as makeShareMessage } from "@/lib/share-copy";
+import { appendShareUrl, buildResultMessage as makeResultMessage } from "@/lib/share-copy";
 
 const MUSIC_VOLUME = 0.1;
 
@@ -872,14 +872,16 @@ export default function CinemaLeague() {
     trackAnalytics("friend_invite_shared", { destination: "clipboard" });
   };
 
-  const buildShareMessage = () => {
-    const template = makeShareMessage({ country, opponent, countryFlag: countryFlagEmoji(country), opponentFlag: countryFlagEmoji(opponent), score, opponentScore, correctCount, opponentCorrectCount }, shareTemplateIndexRef.current);
+  const getShareResult = () => ({ country, opponent, countryFlag: countryFlagEmoji(country), opponentFlag: countryFlagEmoji(opponent), score, opponentScore, correctCount, opponentCorrectCount, roundOutcomes: roundResults.map((round) => ({ you: round.you.correct, opponent: round.opponent.correct })) });
+
+  const buildResultMessage = () => {
+    const template = makeResultMessage(getShareResult(), shareTemplateIndexRef.current);
     shareTemplateIndexRef.current += 1;
     return template;
   };
 
   const shareResult = async () => {
-    const message = appendShareUrl(buildShareMessage(), `${window.location.origin}/`);
+    const message = appendShareUrl(buildResultMessage(), `${window.location.origin}/`);
     if (navigator.share) {
       try {
         await navigator.share({ text: message });
@@ -894,7 +896,7 @@ export default function CinemaLeague() {
   };
 
   const shareResultToX = () => {
-    const message = appendShareUrl(buildShareMessage(), `${window.location.origin}/`);
+    const message = appendShareUrl(buildResultMessage(), `${window.location.origin}/`);
     const url = new URL("https://twitter.com/intent/tweet");
     url.searchParams.set("text", message);
     trackAnalytics("result_shared", { destination: "x" });
@@ -1262,7 +1264,7 @@ export default function CinemaLeague() {
 
       <footer className="site-footer">
         <div className="footer-brand"><BrandMark /><span>Cinema League</span></div>
-        <p>Film data and backdrops are provided by TMDB.<br />This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <p>Film data and backdrops via TMDB; Cinema League is not endorsed or certified by TMDB.<br />Thanks to <a href="https://elianiva.com" target="_blank" rel="noreferrer">Dicha</a> and <a href="https://slickeri.us" target="_blank" rel="noreferrer">Faris</a> for feedback and merge requests that helped make the site better.</p>
         <nav className="footer-links" aria-label="Contact and legal">
           <a href="mailto:contact@drepram.com">Contact</a>
           <a href="https://x.com/drepram" target="_blank" rel="noreferrer"><XLogoIcon className="icon" weight="bold" aria-label="X" /> @drepram</a>

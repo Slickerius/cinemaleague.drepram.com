@@ -3,7 +3,20 @@ import LegalPage from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "Terms of use",
-  description: "Terms for playing Cinema League, ranked matches, friend invites, and country ratings.",
+  description: "Rules for Cinema League play, ranked matches, friend invites, country detection, and ratings.",
+  alternates: { canonical: "/terms" },
+  openGraph: {
+    type: "article",
+    title: "Terms of use | Cinema League",
+    description: "Rules for Cinema League play, ranked matches, friend invites, country detection, and ratings.",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Terms of use | Cinema League",
+    description: "Rules for Cinema League play, ranked matches, friend invites, country detection, and ratings.",
+    images: ["/opengraph-image"],
+  },
 };
 
 export default function TermsOfUsePage() {
