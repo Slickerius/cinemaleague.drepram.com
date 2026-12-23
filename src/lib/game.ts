@@ -4,14 +4,23 @@ export type BaseGameMode = "mainstream" | "arthouse" | "world" | "cinephile";
 export type GameMode = BaseGameMode | "mixed" | "deep-cuts";
 export type Round = { film: Film; mode: BaseGameMode; prompt: string; answer: string; options: string[]; note: string };
 
-export const modes: { id: GameMode; name: string; emoji: string; descriptor: string; question: string }[] = [
-  { id: "mixed", name: "A Bit of Everything", emoji: "🎞️", descriptor: "Random questions across all four modes.", question: "A little of everything." },
-  { id: "deep-cuts", name: "Hidden Gems", emoji: "💎", descriptor: "All four modes, with more obscure films.", question: "A little of everything, less familiar." },
-  { id: "mainstream", name: "Name That Film", emoji: "🎬", descriptor: "Guess the film from a frame.", question: "Which film is this?" },
-  { id: "arthouse", name: "Who Directed It?", emoji: "🎥", descriptor: "Guess the director.", question: "Who directed this film?" },
-  { id: "world", name: "Where's It From?", emoji: "🌍", descriptor: "Guess the nation behind the film.", question: "Which country is this film associated with?" },
-  { id: "cinephile", name: "When Was It Made?", emoji: "⏳", descriptor: "Guess the decade it premiered.", question: "Which decade did it premiere?" },
+export const modes: { id: GameMode; name: string; question: string }[] = [
+  { id: "mixed", name: "A Bit of Everything", question: "A little of everything." },
+  { id: "deep-cuts", name: "Hidden Gems", question: "A little of everything, less familiar." },
+  { id: "mainstream", name: "Name That Film", question: "Which film is this?" },
+  { id: "arthouse", name: "Who Directed It?", question: "Who directed this film?" },
+  { id: "world", name: "Where's It From?", question: "Which country is this film associated with?" },
+  { id: "cinephile", name: "When Was It Made?", question: "Which decade did it premiere?" },
 ];
+
+export const ROUND_DURATION_SECONDS = 15;
+
+/** Matches answerPoints() in api/src/game.mjs: 200 points at the start of a round, 100 at the deadline. */
+export function pointsForAnswerAt(deadlineAt: string, now = Date.now()) {
+  const durationMs = ROUND_DURATION_SECONDS * 1000;
+  const remainingMs = Math.max(0, Math.min(durationMs, new Date(deadlineAt).getTime() - now));
+  return 100 + Math.round(100 * remainingMs / durationMs);
+}
 
 function shuffle<T>(items: T[]) {
   const result = [...items];

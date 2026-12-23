@@ -41,7 +41,7 @@ Guests keep a random UUID in browser local storage; the API hashes it and uses i
 
 Google sign-in is enabled only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are configured in the private VPS `.env`. Register `https://cinemaleague.drepram.com/v1/auth/google/callback` as an authorized redirect URI and `https://cinemaleague.drepram.com` as an authorized origin. Clearing local storage does not delete the Google-linked profile or server records.
 
-The API returns a player Elo row for each mode. Player Elo and country Elo are separate. Country membership is snapshotted on each match.
+The API returns a player Elo row for each mode. Each row includes `recent`, the latest 12 rated games in that mode, oldest first, with `matchId`, `before`, `after`, and `outcome` (`win`, `draw`, or `loss`). These come from `rating_events`, so matches played before this field existed are included. Player Elo and country Elo are separate. Country membership is snapshotted on each match.
 
 ## Match rules
 
@@ -81,7 +81,7 @@ Sixteen background opponents are seeded across major ranking countries and regio
 | `GET /v1/friends/:code` | Read an invite creator's waiting/matched state |
 | `POST /v1/friends/:code/join` | Join a live friend match |
 | `DELETE /v1/friends/:code` | Cancel an unmatched invite |
-| `GET /v1/matches/:id` | Authoritative question, deadline, scores, and opponent answer state |
+| `GET /v1/matches/:id` | Authoritative question, deadline, scores, and opponent answer state. Active matches include `finishedRounds`, whether each player was right in every finished round. Completed matches include `is_best` on each rating change, true when it is a new highest rating |
 | `POST /v1/matches/:id/answers` | Submit `{roundIndex, optionIndex}` with `Idempotency-Key` |
 | `POST /v1/matches/:id/forfeit` | End the match as a forfeit by the calling player |
 | `GET /v1/matches/:id/rematch` | Read opponent rematch request state |

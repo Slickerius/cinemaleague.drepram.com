@@ -15,6 +15,7 @@ import { getLeaderboard, updateLeaderboardIndexes } from "./leaderboard.mjs";
 import { releaseLock, tryTakeToken } from "./redis-ops.mjs";
 import { createMatchAtomically, lockPlayers } from "./match-creation.mjs";
 import { rematchModesMatch, voteRematchMode } from "./rematch-policy.mjs";
+import { getPlayerRatings } from "./player-ratings.mjs";
 import { countryFromRequestIp, countryNames } from "./countries.mjs";
 import { canonicalDomain, canonicalRedirectForRequest } from "./domain-routing.mjs";
 import { clearGoogleSessionCookie, googleProfileFromPayload, googleSessionCookie, googleSessionCookieName, googleSessionTtlSeconds, readCookie } from "./google-auth.mjs";
@@ -134,11 +135,6 @@ function googleOAuthClient() {
 function googleAuthRedirect(reply, result) {
   const location = `https://${canonicalDomain}/?google=${encodeURIComponent(result)}`;
   return reply.code(303).header("Location", location).send();
-}
-
-async function getPlayerRatings(playerId) {
-  const result = await pool.query("SELECT mode, rating, games, wins, draws, losses, correct_answers FROM player_ratings WHERE player_id = $1 ORDER BY mode", [playerId]);
-  return Object.fromEntries(result.rows.map((row) => [row.mode, row]));
 }
 
 function checkMode(mode) {
@@ -428,7 +424,17 @@ async function matchSnapshot(matchId, playerId) {
   if (playerId !== match.player_a_id && playerId !== match.player_b_id) throw fail(403, "not_a_player", "This device is not in this match.");
   const isA = playerId === match.player_a_id;
   if (match.status === "completed") {
-    const ratings = await pool.query("SELECT scope, subject_id, before_rating, after_rating, delta FROM rating_events WHERE match_id = $1", [matchId]);
+    const ratings = await pool.query(
+      `SELECT scope, subject_id, before_rating, after_rating, delta,
+         delta > 0 AND NOT EXISTS (
+           SELECT 1 FROM rating_events past
+           WHERE past.scope = e.scope AND past.subject_id = e.subject_id AND past.mode = e.mode
+             AND past.match_id <> e.match_id AND past.created_at <= e.created_at
+             AND GREATEST(past.before_rating, past.after_rating) >= e.after_rating
+         ) AS is_best
+       FROM rating_events e WHERE match_id = $1`,
+      [matchId],
+    );
     const answers = await pool.query("SELECT round_index, player_id, option_index, is_correct, points FROM match_answers WHERE match_id = $1 ORDER BY round_index, submitted_at", [matchId]);
     const reviewCount = match.forfeit_player_id ? Math.min(match.current_round + Number(Boolean(match.reveal_until)), match.questions.length) : match.questions.length;
     const roundResults = match.questions.slice(0, reviewCount).map((_, index) => buildRoundReview(match, index, playerId, answers.rows));
@@ -451,10 +457,13 @@ async function matchSnapshot(matchId, playerId) {
   }
   const answerResult = await pool.query("SELECT player_id, option_index FROM match_answers WHERE match_id = $1 AND round_index = $2", [matchId, match.current_round]);
   let roundReview = null;
+  let finishedRounds = [];
   const reviewIndex = match.reveal_until ? match.current_round : match.current_round - 1;
   if (reviewIndex >= 0) {
-    const previousAnswers = await pool.query("SELECT round_index, player_id, option_index, is_correct, points FROM match_answers WHERE match_id = $1 AND round_index = $2", [matchId, reviewIndex]);
-    roundReview = buildRoundReview(match, reviewIndex, playerId, previousAnswers.rows);
+    const previousAnswers = await pool.query("SELECT round_index, player_id, option_index, is_correct, points FROM match_answers WHERE match_id = $1 AND round_index <= $2", [matchId, reviewIndex]);
+    const reviews = match.questions.slice(0, reviewIndex + 1).map((_, index) => buildRoundReview(match, index, playerId, previousAnswers.rows));
+    roundReview = reviews.at(-1);
+    finishedRounds = reviews.map((review) => ({ you: review.you.correct, opponent: review.opponent.correct }));
   }
   const answerByPlayer = new Map(answerResult.rows.map((row) => [row.player_id, row]));
   const questions = match.questions;
@@ -468,6 +477,7 @@ async function matchSnapshot(matchId, playerId) {
     deadlineAt: match.deadline_at,
     question: safeSnapshotRound(questions[match.current_round], match.current_round),
     roundReview,
+    finishedRounds,
     you: { id: playerId, country: isA ? match.country_a : match.country_b, score: isA ? match.score_a : match.score_b, correct: isA ? match.correct_a : match.correct_b, answered: answerByPlayer.has(playerId), optionIndex: answerByPlayer.get(playerId)?.option_index ?? null },
     opponent: { country: isA ? match.country_b : match.country_a, score: isA ? match.score_b : match.score_a, correct: isA ? match.correct_b : match.correct_a, answered: answerByPlayer.has(isA ? match.player_b_id : match.player_a_id) },
     version: match.version,
@@ -510,7 +520,7 @@ app.get("/api/films", async (_request, reply) => reply.header("Cache-Control", "
 
 app.post("/v1/guest/session", async (request, reply) => {
   const player = await resolvePlayer(request);
-  return reply.code(200).send({ playerId: player.id, countryCode: player.country_code, identity: player.identity, googleProfile: player.googleProfile, googleAuthAvailable: Boolean(config.googleClientId && config.googleClientSecret), activeMatchId: await activeMatchFor(player.id), pendingInvite: await pendingInviteFor(player.id), ratings: await getPlayerRatings(player.id) });
+  return reply.code(200).send({ playerId: player.id, countryCode: player.country_code, identity: player.identity, googleProfile: player.googleProfile, googleAuthAvailable: Boolean(config.googleClientId && config.googleClientSecret), activeMatchId: await activeMatchFor(player.id), pendingInvite: await pendingInviteFor(player.id), ratings: await getPlayerRatings(pool, player.id) });
 });
 
 app.post("/v1/auth/google/start", async (request) => {
@@ -610,7 +620,7 @@ app.patch("/v1/me/country", async () => {
 
 app.get("/v1/me", async (request) => {
   const player = await resolvePlayer(request);
-  return { playerId: player.id, countryCode: player.country_code, identity: player.identity, googleProfile: player.googleProfile, activeMatchId: await activeMatchFor(player.id), pendingInvite: await pendingInviteFor(player.id), ratings: await getPlayerRatings(player.id) };
+  return { playerId: player.id, countryCode: player.country_code, identity: player.identity, googleProfile: player.googleProfile, activeMatchId: await activeMatchFor(player.id), pendingInvite: await pendingInviteFor(player.id), ratings: await getPlayerRatings(pool, player.id) };
 });
 
 app.get("/v1/leaderboard", async (request) => {

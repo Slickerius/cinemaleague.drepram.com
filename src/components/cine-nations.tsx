@@ -3,17 +3,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import countries from "world-countries";
+import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, CheckIcon, ExportIcon, ListIcon, UserCircleIcon, UsersThreeIcon, XIcon, XLogoIcon } from "@phosphor-icons/react";
+import { MAX_VOLUME, MusicSwitch, VolumeControl } from "@/components/audio-controls";
 import BrandMark from "@/components/brand-mark";
+import Confetti from "@/components/confetti";
+import CountryFlag, { countryFlagEmoji } from "@/components/country-flag";
+import CountryRankings, { type BoardEntry } from "@/components/country-rankings";
+import { FLIGHT_MS, FlyingPoints, PointsLeft, RoundMarks, ScorePoints } from "@/components/match-score";
+import ModeIcon from "@/components/mode-icon";
+import PlayerStats, { type ApiRating } from "@/components/player-stats";
+import RatingResult, { type RatingChange } from "@/components/rating-result";
 import { trackAnalytics } from "@/lib/analytics";
-import { modes, type BaseGameMode, type GameMode } from "@/lib/game";
+import { modes, ROUND_DURATION_SECONDS, type BaseGameMode, type GameMode } from "@/lib/game";
 import { appendShareUrl, buildShareMessage as makeShareMessage } from "@/lib/share-copy";
 
 const MUSIC_VOLUME = 0.1;
 
 type Screen = "home" | "queue" | "match" | "result";
-type ApiRating = { rating: number; games: number; wins: number; draws: number; losses: number; correct_answers: number };
-type BoardEntry = { rank: number; id: string; country: string; rating: number; games: number; wins: number; draws: number; losses: number };
 type RoundReview = { index: number; prompt: string; filmTitle?: string; filmYear?: number; options: string[]; answerIndex: number; you: { optionIndex: number; correct: boolean; points: number }; opponent: { optionIndex: number; correct: boolean; points: number } };
 type LiveState = {
   id: string;
@@ -31,30 +37,23 @@ type LiveState = {
   ratingSettled?: boolean;
   ratingReason?: string | null;
   version?: number;
-  ratings?: { scope: "player" | "country"; subject_id: string; before_rating: number; after_rating: number; delta: number }[];
+  ratings?: { scope: "player" | "country"; subject_id: string; before_rating: number; after_rating: number; delta: number; is_best?: boolean }[];
   roundReview?: RoundReview | null;
+  finishedRounds?: { you: boolean; opponent: boolean }[];
   roundResults?: RoundReview[];
 };
-type RatingChange = { before: number; after: number; delta: number };
 type RematchProposal = { mode: GameMode; yourMode: GameMode | null; opponentMode: GameMode | null; modeMismatch: boolean; youRequested: boolean; opponentRequested: boolean };
 type GoogleProfile = { email: string; displayName: string | null; avatarUrl: string | null };
 
-const countryCodes = new Map(countries.map((item) => [item.name.common, item.cca2.toLowerCase()]));
-const countryFlagEmojis = new Map(countries.map((item) => [item.cca2.toLowerCase(), item.flag]));
 const canonicalHost = "cinemaleague.drepram.com";
 const legacyHosts = new Set(["cinenations.drepram.com", "cl.drepram.com"]);
 const migrationHashPrefix = "#cinema-league-migrate=";
 const transferableLocalStorageKeys = [
   "cinenations-device-id",
   "cinenations-sound-effects",
+  "cinenations-volume",
   "cinenations-music-v3",
 ];
-const historicalFlagCodes: Record<string, string> = {
-  "East Germany": "de",
-  "West Germany": "de",
-  "Hong Kong SAR China": "hk",
-};
-const ROUND_DURATION_SECONDS = 15;
 
 function triggerHaptic(pattern: number | number[]) {
   if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(pattern);
@@ -67,22 +66,23 @@ function getApiBase() {
   return "";
 }
 
-function CountryFlag({ country, className = "" }: { country: string; className?: string }) {
-  if (!country) return null;
-  const code = historicalFlagCodes[country] ?? countryCodes.get(country) ?? "un";
-  return <span className={`fi fi-${code} country-flag-svg ${className}`} role="img" aria-label={`${country} flag`} />;
+/** Right answers in a row, up to the latest finished round. */
+function answerStreak(rounds: LiveState["finishedRounds"] = []) {
+  const lastWrong = rounds.map((round) => round.you).lastIndexOf(false);
+  return rounds.length - 1 - lastWrong;
 }
 
-function countryFlagEmoji(country: string) {
-  const code = historicalFlagCodes[country] ?? countryCodes.get(country);
-  return code ? countryFlagEmojis.get(code) ?? "" : "";
+function ReviewPick({ pick, options, country }: { pick: RoundReview["you"]; options: string[]; country: string }) {
+  return (
+    <p className={pick.correct ? "round-review-pick-correct" : "round-review-pick-wrong"}>
+      <CountryFlag country={country} /> {pick.optionIndex >= 0 ? options[pick.optionIndex] : "Timed out"}
+      <span>{pick.correct ? <>+{pick.points} <CheckIcon className="icon" weight="bold" aria-label="correct" /></> : <XIcon className="icon" weight="bold" aria-label="incorrect" />}</span>
+    </p>
+  );
 }
 
 function RoundReviewCard({ review, youCountry, opponentCountry }: { review: RoundReview; youCountry: string; opponentCountry: string }) {
-  const selectedAnswer = (index: number) => index >= 0 ? review.options[index] : "Timed out";
   const correctAnswer = review.options[review.answerIndex] ?? "Unavailable";
-  const youOutcomeClass = review.you.correct ? "round-review-pick-correct" : "round-review-pick-wrong";
-  const opponentOutcomeClass = review.opponent.correct ? "round-review-pick-correct" : "round-review-pick-wrong";
   return (
     <article className="round-review">
       <div className="round-review-heading">
@@ -90,8 +90,8 @@ function RoundReviewCard({ review, youCountry, opponentCountry }: { review: Roun
         <p>Correct answer: {correctAnswer}{review.filmTitle && review.filmTitle !== correctAnswer ? ` · Film: ${review.filmTitle}${review.filmYear ? ` (${review.filmYear})` : ""}` : review.filmYear ? ` (${review.filmYear})` : ""}</p>
       </div>
       <div className="round-review-picks">
-        <p className={youOutcomeClass}><strong><CountryFlag country={youCountry} /> You:</strong> {selectedAnswer(review.you.optionIndex)} <span>{review.you.correct ? `✓ ${review.you.points} pts` : review.you.optionIndex < 0 ? "· timed out" : "· incorrect"}</span></p>
-        <p className={opponentOutcomeClass}><strong><CountryFlag country={opponentCountry} /> Rival:</strong> {selectedAnswer(review.opponent.optionIndex)} <span>{review.opponent.correct ? `✓ ${review.opponent.points} pts` : review.opponent.optionIndex < 0 ? "· timed out" : "· incorrect"}</span></p>
+        <ReviewPick pick={review.you} options={review.options} country={youCountry} />
+        <ReviewPick pick={review.opponent} options={review.options} country={opponentCountry} />
       </div>
     </article>
   );
@@ -137,10 +137,9 @@ export default function CinemaLeague() {
   const [resultModeEdited, setResultModeEdited] = useState(false);
   const [pendingRematchMode, setPendingRematchMode] = useState<GameMode | null>(null);
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
-  const [soundEffectsEnabled, setSoundEffectsEnabled] = useState(true);
+  const [volume, setVolume] = useState(MAX_VOLUME);
   const [musicEnabled, setMusicEnabled] = useState(true);
   const [musicPlaybackActive, setMusicPlaybackActive] = useState(false);
-  const [audioPanelOpen, setAudioPanelOpen] = useState(false);
   const [audioPreferencesLoaded, setAudioPreferencesLoaded] = useState(false);
   const answerRef = useRef(false);
   const liveStateRef = useRef<LiveState | null>(null);
@@ -152,6 +151,11 @@ export default function CinemaLeague() {
   const correctSoundRef = useRef<HTMLAudioElement>(null);
   const wrongSoundRef = useRef<HTMLAudioElement>(null);
   const matchWinSoundRef = useRef<HTMLAudioElement>(null);
+  const volumeRef = useRef(MAX_VOLUME);
+  const volumeBeforeMuteRef = useRef(MAX_VOLUME);
+  const pressedControlRef = useRef<Element | null>(null);
+  const pointsLeftRef = useRef<HTMLSpanElement>(null);
+  const yourScoreRef = useRef<HTMLSpanElement>(null);
   const lastTimerCueRef = useRef<number | null>(null);
   const shareTemplateIndexRef = useRef(0);
   const selectedMode = modes.find((item) => item.id === mode) ?? modes[0];
@@ -168,25 +172,32 @@ export default function CinemaLeague() {
     const proposalName = modes.find((item) => item.id === rematchProposal.mode)?.name ?? selectedMode.name;
     return `Rematch proposed in ${proposalName}. It starts when both players agree.`;
   })();
-  const displayedCountryLeaderboard = countryLeaderboard.slice(0, 10).map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const displayedCountryLeaderboard = countryLeaderboard.slice(0, 10);
   const activeQuestion = liveState?.question;
   const activeFilm = activeQuestion?.film;
   const musicToggleLabel = musicEnabled ? (musicPlaybackActive ? "Turn music off" : "Start music") : "Turn music on";
-  const setMusicAudio = useCallback((audio: HTMLAudioElement | null) => {
-    musicAudioRef.current = audio;
-    if (audio) audio.volume = MUSIC_VOLUME;
+
+  const changeVolume = useCallback((next: number) => {
+    if (next > 0) volumeBeforeMuteRef.current = next;
+    volumeRef.current = next;
+    setVolume(next);
+    window.localStorage.setItem("cinenations-volume", String(next));
   }, []);
 
-  const playAudioClip = useCallback((audio: HTMLAudioElement | null, volumeScale = 1) => {
-    if (!soundEffectsEnabled || !audio) return;
+  const playAudioClip = useCallback((audio: HTMLAudioElement | null, volumeScale = 1, playbackRate = 1) => {
+    if (volumeRef.current === 0 || !audio) return;
     audio.currentTime = 0;
-    audio.volume = volumeScale;
-    void audio.play().catch(() => {});
-  }, [soundEffectsEnabled]);
+    audio.volume = volumeScale * volumeRef.current / MAX_VOLUME;
+    audio.preservesPitch = false;
+    audio.playbackRate = playbackRate;
+    // iOS can block sound on press. Then the click plays it instead.
+    void audio.play().catch(() => { pressedControlRef.current = null; });
+  }, []);
 
-  const playAnswerFeedback = useCallback((correct: boolean) => {
-    const audio = correct ? correctSoundRef.current : wrongSoundRef.current;
-    playAudioClip(audio);
+  // The sound rises a little with each right answer in a row.
+  const playAnswerFeedback = useCallback((correct: boolean, streak = 1) => {
+    if (correct) playAudioClip(correctSoundRef.current, 1, 1 + (streak - 1) * 0.07);
+    else playAudioClip(wrongSoundRef.current);
   }, [playAudioClip]);
 
   const playMatchWin = useCallback(() => {
@@ -195,7 +206,8 @@ export default function CinemaLeague() {
     playAudioClip(audio);
   }, [playAudioClip]);
 
-  const playAnswerTap = useCallback(() => {
+  const playTap = useCallback(() => {
+    triggerHaptic(8);
     playAudioClip(confirmSoundRef.current, 0.8);
   }, [playAudioClip]);
 
@@ -249,24 +261,33 @@ export default function CinemaLeague() {
 
   useEffect(() => {
     if (legacyHosts.has(window.location.hostname.toLowerCase())) return;
-    const storedEffects = window.localStorage.getItem("cinenations-sound-effects");
+    const storedVolume = window.localStorage.getItem("cinenations-volume");
+    // Players who muted sound effects before the volume slider stay muted.
+    const mutedBefore = window.localStorage.getItem("cinenations-sound-effects") === "false";
+    const initialVolume = storedVolume === null ? (mutedBefore ? 0 : MAX_VOLUME) : Math.round(Number(storedVolume));
     const storedMusic = window.localStorage.getItem("cinenations-music-v3");
-    if (storedEffects !== null) setSoundEffectsEnabled(storedEffects === "true");
+    if (initialVolume >= 0 && initialVolume <= MAX_VOLUME) changeVolume(initialVolume);
     if (storedMusic !== null) setMusicEnabled(storedMusic === "true");
     setAudioPreferencesLoaded(true);
-  }, []);
+  }, [changeVolume]);
 
   useEffect(() => {
     if (!audioPreferencesLoaded) return;
-    window.localStorage.setItem("cinenations-sound-effects", String(soundEffectsEnabled));
     window.localStorage.setItem("cinenations-music-v3", String(musicEnabled));
-  }, [audioPreferencesLoaded, musicEnabled, soundEffectsEnabled]);
+  }, [audioPreferencesLoaded, musicEnabled]);
+
+  useEffect(() => {
+    const music = musicAudioRef.current;
+    if (!music) return;
+    music.volume = MUSIC_VOLUME * volume / MAX_VOLUME;
+    // iOS ignores volume but not muted.
+    music.muted = volume === 0;
+  }, [volume]);
 
   useEffect(() => {
     if (!audioPreferencesLoaded) return;
     const music = musicAudioRef.current;
     if (!music) return;
-    music.volume = MUSIC_VOLUME;
     if (musicEnabled) {
       void music.play().catch(() => {});
     } else {
@@ -278,7 +299,6 @@ export default function CinemaLeague() {
   const toggleMusic = () => {
     const audio = musicAudioRef.current;
     if (musicEnabled && audio?.paused) {
-      audio.volume = MUSIC_VOLUME;
       void audio.play().catch(() => {});
       return;
     }
@@ -286,7 +306,6 @@ export default function CinemaLeague() {
     setMusicEnabled(nextEnabled);
     if (!audio) return;
     if (nextEnabled) {
-      audio.volume = MUSIC_VOLUME;
       void audio.play().catch(() => {});
     } else if (!nextEnabled) {
       audio.pause();
@@ -403,6 +422,13 @@ export default function CinemaLeague() {
     return response.json() as Promise<LiveState>;
   }, [apiBase, deviceId]);
 
+  const refreshRatings = useCallback(() => {
+    fetch(`${apiBase}/v1/me`, { headers: { "X-Device-ID": deviceId } })
+      .then((response) => response.ok ? response.json() : null)
+      .then((profile) => { if (profile?.ratings) setApiRatings(profile.ratings); })
+      .catch(() => {});
+  }, [apiBase, deviceId]);
+
   const applyLiveState = useCallback((next: LiveState) => {
     const previous = liveStateRef.current;
     if (previous?.id === next.id && previous.version !== undefined && next.version !== undefined && next.version < previous.version) return;
@@ -424,7 +450,7 @@ export default function CinemaLeague() {
       const review = next.roundReview ?? null;
       if (review) {
         triggerHaptic(review.you.correct ? [16, 35, 22] : [60, 35, 60]);
-        playAnswerFeedback(review.you.correct);
+        playAnswerFeedback(review.you.correct, answerStreak(next.finishedRounds));
       }
       setRoundReview(review);
     }
@@ -464,7 +490,7 @@ export default function CinemaLeague() {
       setRoundResults(next.roundResults ?? []);
       const playerId = next.you?.id ?? apiPlayerId;
       const playerRatingEvent = next.ratings?.find((event) => event.scope === "player" && event.subject_id === playerId);
-      if (playerRatingEvent) setRatingChange({ before: playerRatingEvent.before_rating, after: playerRatingEvent.after_rating, delta: playerRatingEvent.delta });
+      if (playerRatingEvent) setRatingChange({ before: playerRatingEvent.before_rating, after: playerRatingEvent.after_rating, delta: playerRatingEvent.delta, isBest: playerRatingEvent.is_best === true });
       setScreen("result");
       if (apiBase && next.rated !== false) {
         fetch(`${apiBase}/v1/leaderboard?scope=countries&mode=${next.mode}&limit=10`)
@@ -474,13 +500,10 @@ export default function CinemaLeague() {
       }
       if (next.rated !== false && !liveResultRef.current && apiBase && deviceId) {
         liveResultRef.current = true;
-        fetch(`${apiBase}/v1/me`, { headers: { "X-Device-ID": deviceId } })
-          .then((response) => response.ok ? response.json() : null)
-          .then((profile) => { if (profile?.ratings) setApiRatings(profile.ratings); })
-          .catch(() => {});
+        refreshRatings();
       }
     }
-  }, [apiBase, apiPlayerId, deviceId, playAnswerFeedback, playMatchWin]);
+  }, [apiBase, apiPlayerId, deviceId, playAnswerFeedback, playMatchWin, refreshRatings]);
 
   const enterRematch = useCallback(async (matchId: string) => {
     setLiveMatchId(matchId);
@@ -964,8 +987,6 @@ export default function CinemaLeague() {
     }
     if (answerRef.current) return;
     answerRef.current = true;
-    playAnswerTap();
-    triggerHaptic(12);
     setSelected(option);
     try {
       const response = await fetch(`${apiBase}/v1/matches/${liveMatchId}/answers`, {
@@ -982,7 +1003,7 @@ export default function CinemaLeague() {
       answerRef.current = false;
       setNotice(error instanceof Error ? error.message : "The answer could not be sent.");
     }
-  }, [apiBase, applyLiveState, deviceId, liveMatchId, mode, playAnswerTap, roundIndex]);
+  }, [apiBase, applyLiveState, deviceId, liveMatchId, mode, roundIndex]);
 
   useEffect(() => {
     if (screen !== "match" || !activeQuestion || selected !== null || liveState?.you?.answered) return;
@@ -994,11 +1015,12 @@ export default function CinemaLeague() {
       const option = activeQuestion.options[optionIndex];
       if (!option) return;
       event.preventDefault();
+      playTap();
       void submitOption(option, optionIndex);
     };
     window.addEventListener("keydown", handleAnswerShortcut);
     return () => window.removeEventListener("keydown", handleAnswerShortcut);
-  }, [activeQuestion, liveState?.you?.answered, screen, selected, submitOption]);
+  }, [activeQuestion, liveState?.you?.answered, playTap, screen, selected, submitOption]);
 
   const cancelQueue = async () => {
     if (apiBase && deviceId && friendCode) {
@@ -1020,6 +1042,7 @@ export default function CinemaLeague() {
         keepalive: true,
         signal: AbortSignal.timeout(5000),
       }).catch(() => {});
+      refreshRatings();
     }
     setScreen("home");
     setCategoryPickerOpen(false);
@@ -1061,45 +1084,70 @@ export default function CinemaLeague() {
     void joinFriendInvite(pendingInviteCode);
   }, [apiBase, country, deviceId, isPairing, joinFriendInvite, pendingInviteCode, screen]);
 
+  const visibleReview = roundReview?.index === roundIndex ? roundReview : null;
+  const finishedRounds = liveState?.finishedRounds ?? [];
+  const streak = visibleReview ? answerStreak(finishedRounds) : 0;
+  // Your score waits for the points that fly to it.
+  const yourScoreDelay = visibleReview?.you.correct ? FLIGHT_MS : 0;
+  const ratingsBeforeMatch = (apiRatings[liveState?.mode ?? mode]?.recent ?? []).filter((game) => game.matchId !== liveMatchId);
+  const ratingHistory = ratingsBeforeMatch.length ? [ratingsBeforeMatch[0].before, ...ratingsBeforeMatch.map((game) => game.after)] : [];
+  const musicSwitch = <MusicSwitch playing={musicPlaybackActive} label={musicToggleLabel} disabled={!audioPreferencesLoaded} onToggle={toggleMusic} />;
+
   return (
-    <main className={`app-shell ${screen === "home" ? "home-mode" : ""}`} onClickCapture={(event) => {
+    <main className={`app-shell ${screen === "home" ? "home-mode" : ""}`} onPointerDownCapture={(event) => {
+      if (event.button !== 0 || !(event.target instanceof Element)) return;
+      const control = event.target.closest("button:not(:disabled), a");
+      pressedControlRef.current = control;
+      if (control) playTap();
+    }} onClickCapture={(event) => {
       if (!(event.target instanceof Element)) return;
       const control = event.target.closest("button, a");
-      if (!control || control.matches(".answer-option")) return;
-      triggerHaptic(8);
-      playAnswerTap();
+      if (!control) return;
+      // A keyboard activation has no press before it.
+      if (pressedControlRef.current !== control) playTap();
+      pressedControlRef.current = null;
       const music = musicAudioRef.current;
       if (musicEnabled && music && music.paused && !control.matches("[data-audio-toggle='music']")) {
-        music.volume = MUSIC_VOLUME;
         void music.play().catch(() => {});
       }
     }}>
-      <audio ref={setMusicAudio} src="/audio/cinematic-ambient.mp3" loop preload="auto" onPlay={() => setMusicPlaybackActive(true)} onPause={() => setMusicPlaybackActive(false)} aria-hidden="true" tabIndex={-1} />
+      <audio ref={musicAudioRef} src="/audio/cinematic-ambient.mp3" loop preload="auto" onPlay={() => setMusicPlaybackActive(true)} onPause={() => setMusicPlaybackActive(false)} aria-hidden="true" tabIndex={-1} />
       <audio ref={confirmSoundRef} src="/audio/confirm-click.wav" preload="auto" aria-hidden="true" tabIndex={-1} />
       <audio ref={correctSoundRef} src="/audio/answer-correct.wav" preload="auto" aria-hidden="true" tabIndex={-1} />
       <audio ref={wrongSoundRef} src="/audio/answer-wrong.wav" preload="auto" aria-hidden="true" tabIndex={-1} />
       <audio ref={matchWinSoundRef} src="/audio/match-win.wav" preload="auto" aria-hidden="true" tabIndex={-1} />
-      <header className="topbar">
+      <header className={`topbar ${screen === "match" ? "match-topbar" : ""}`}>
         <a className="brand" href="#top" onClick={replay} aria-label="Cinema League home">
           <BrandMark />
           <span>Cinema League</span>
         </a>
-        <nav className={mobileNavOpen ? "mobile-nav-open" : ""} aria-label="Main navigation">
-          {screen === "home" ? <><a href="#modes" onClick={() => setMobileNavOpen(false)}>Trivia</a><a href="#device-stats" onClick={() => setMobileNavOpen(false)}>Your stats</a><a href="#table" onClick={() => setMobileNavOpen(false)}>Country table</a></> : <a href="#top" onClick={(event) => { event.preventDefault(); setMobileNavOpen(false); void replay(); }}>Home</a>}
-        </nav>
-        {screen === "home" && <button className={`header-profile-button ${googleProfile ? "profile-signed-in" : ""}`} type="button" aria-label={googleProfile ? "Sign out of Google" : "Sign in with Google"} title={googleProfile?.email ?? "Google profile"} disabled={authBusy || (!googleProfile && googleAuthStatus !== "available")} onClick={() => void (googleProfile ? signOutFromGoogle() : signInWithGoogle())}>{authBusy ? "Working…" : googleProfile ? "Sign out" : googleAuthStatus === "checking" ? "Checking…" : googleAuthStatus === "unavailable" ? "Unavailable" : googleAuthStatus === "not-configured" ? "Set up sign-in" : "Sign in"}</button>}
-        {screen === "home" && <button className={`home-music-toggle ${musicPlaybackActive ? "audio-enabled" : ""}`} type="button" data-audio-toggle="music" aria-label={musicToggleLabel} aria-pressed={musicPlaybackActive} title={musicToggleLabel} disabled={!audioPreferencesLoaded} onClick={toggleMusic}><span aria-hidden="true">♫</span></button>}
-        <button className="nav-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? "×" : "☰"}</button>
+        {screen === "home" && <>
+          <nav className={mobileNavOpen ? "mobile-nav-open" : ""} aria-label="Main navigation">
+            <a href="#device-stats" onClick={() => setMobileNavOpen(false)}>Your stats</a>
+            <a href="#table" onClick={() => setMobileNavOpen(false)}>Country table</a>
+          </nav>
+          <button className="header-profile-button" type="button" aria-label={googleProfile ? "Sign out of Google" : "Sign in with Google"} title={googleProfile?.email ?? "Google profile"} disabled={authBusy || (!googleProfile && googleAuthStatus !== "available")} onClick={() => void (googleProfile ? signOutFromGoogle() : signInWithGoogle())}>
+            <UserCircleIcon className="icon" weight={googleProfile ? "fill" : "bold"} aria-hidden="true" />
+            <span>{authBusy ? "Working…" : googleProfile ? "Sign out" : googleAuthStatus === "checking" ? "Checking…" : googleAuthStatus === "unavailable" ? "Unavailable" : googleAuthStatus === "not-configured" ? "Set up sign-in" : "Sign in"}</span>
+          </button>
+          {musicSwitch}
+          <button className="nav-menu-button" type="button" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <XIcon className="icon" weight="bold" aria-hidden="true" /> : <ListIcon className="icon" weight="bold" aria-hidden="true" />}</button>
+        </>}
+        {screen === "match" && <>
+          <button className="back-button" type="button" aria-label="Leave match" onClick={replay}><ArrowLeftIcon className="icon" weight="bold" aria-hidden="true" /><span>Leave<span className="back-button-more"> match</span></span></button>
+          <VolumeControl volume={volume} onChange={(next) => { changeVolume(next); playAudioClip(confirmSoundRef.current, 0.8); }} onToggleMute={() => changeVolume(volume ? 0 : volumeBeforeMuteRef.current)} />
+          {musicSwitch}
+        </>}
       </header>
 
       {screen === "home" && (
         <>
           <section className="home-content" id="top">
-            <div className="mode-grid home-mode-grid" id="modes">
+            <div className="mode-grid" id="modes">
                 {modes.map((item) => (
-                  <button className={`mode-card ${mode === item.id ? "mode-active" : ""}`} key={item.id} onClick={() => { setMode(item.id); trackAnalytics("mode_selected", { game_mode: item.id, selection_context: "home" }); }} aria-pressed={mode === item.id}>
-                  <span className="mode-symbol" aria-hidden="true">{item.emoji}</span>
-                  <span className="mode-copy"><strong>{item.name}</strong><small>{item.descriptor}</small></span>
+                  <button className="mode-card" key={item.id} onClick={() => { setMode(item.id); trackAnalytics("mode_selected", { game_mode: item.id, selection_context: "home" }); }} aria-pressed={mode === item.id}>
+                  <ModeIcon mode={item.id} />
+                  <strong>{item.name}</strong>
                 </button>
               ))}
             </div>
@@ -1108,39 +1156,30 @@ export default function CinemaLeague() {
               <p>Five film questions against a rival. Every right answer counts for your country.</p>
               <div className="home-country" role="status" aria-live="polite" aria-label={country ? `Country detected from IP: ${country}` : "Detecting your country from IP"}>
                 <CountryFlag country={country} className="country-flag" />
-                <span className="home-country-prompt">Detected from IP</span>
-                <span className="home-country-select"><span className="home-country-value">{country || "Detecting location…"}</span></span>
+                <span className="home-country-value">{country || "Detecting location…"}</span>
+                {country && <span className="home-country-prompt">Detected from IP</span>}
               </div>
               <button className="button home-play" onClick={() => void startMatch()} disabled={isPairing || !country}>
-                {isPairing ? <><span className="spinner" /> Finding a rival</> : !country ? "Detecting your country…" : <>Find a live rival <span aria-hidden="true">→</span></>}
+                {isPairing ? <><span className="spinner" /> Finding a rival</> : !country ? "Detecting your country…" : <>Find a live rival <ArrowRightIcon className="icon" weight="bold" aria-hidden="true" /></>}
               </button>
-              <button className="button home-friend" onClick={() => setFriendPanelOpen((open) => !open)}>Challenge a friend</button>
+              <button className="button home-friend" aria-expanded={friendPanelOpen} onClick={() => setFriendPanelOpen((open) => !open)}>Challenge a friend</button>
               {friendPanelOpen && <section className="friend-panel" aria-label="Friend match">
                 <div><strong>Play someone you know</strong><p>Create a private invite or enter a friend’s 8-character code. Friendly matches do not affect ratings.</p></div>
                 <button className="button friend-create" onClick={createFriendInvite} disabled={isPairing || !country}>{isPairing ? "Preparing invite…" : "Create invite link"}</button>
-                <div className="friend-join-row"><label htmlFor="friend-code">Invite code</label><input id="friend-code" value={friendJoinCode} onChange={(event) => setFriendJoinCode(event.target.value.toUpperCase().replace(/[^A-F0-9]/g, "").slice(0, 8))} placeholder="8 characters" maxLength={8} /><button className="button friend-join" onClick={() => void joinFriendInvite()} disabled={isPairing || !country}>Join</button></div>
+                <div className="friend-join-row"><input aria-label="Invite code" value={friendJoinCode} onChange={(event) => setFriendJoinCode(event.target.value.toUpperCase().replace(/[^A-F0-9]/g, "").slice(0, 8))} placeholder="Friend’s code" maxLength={8} /><button className="button friend-join" onClick={() => void joinFriendInvite()} disabled={isPairing || !country}>Join</button></div>
               </section>}
             </div>
 
             <section className="device-stats" id="device-stats">
-              <div className="device-stats-heading"><div><h2>Your live stats</h2><p>Your player rating is saved with your ranked matches.</p></div></div>
-              <div className="device-stat-grid">
-                <div><small>Games</small><strong>{apiRatings[mode]?.games ?? "—"}</strong></div>
-                <div><small>{selectedMode.name} Elo</small><strong>{apiRatings[mode]?.rating ?? "—"}</strong></div>
-                <div><small>Win rate</small><strong>{apiRatings[mode]?.games ? `${Math.round(apiRatings[mode].wins / apiRatings[mode].games * 100)}%` : "—"}</strong></div>
-                <div><small>Right answers</small><strong>{apiRatings[mode]?.correct_answers ?? "—"}</strong></div>
-              </div>
+              <h2>Your live stats</h2>
+              <PlayerStats rating={apiRatings[mode]} />
             </section>
           </section>
 
           <section className="table-section" id="table">
-            <div className="content-width table-layout">
+            <div className="table-layout">
               <div className="table-intro"><h2>Country rankings</h2><p>{apiBase ? `${selectedMode.name} · Ranked by Elo` : "Rankings appear after the first match between countries."}</p></div>
-              <div className="empty-table">
-                <div className="empty-table-head"><span>COUNTRY</span><span>RATING</span><span>GAMES</span></div>
-                {displayedCountryLeaderboard.map((entry) => <div className="empty-table-row" key={entry.id}><span><b>{String(entry.rank).padStart(2, "0")}</b><strong><CountryFlag country={entry.country} className="leaderboard-country-flag" />{entry.country}</strong></span><span>{entry.rating}</span><span>{entry.games}</span></div>)}
-                {displayedCountryLeaderboard.length === 0 && <p className="leaderboard-empty">{leaderboardState === "loading" ? "Loading country ratings…" : leaderboardState === "unavailable" ? "Country ratings are unavailable right now." : "Country ratings appear after the first ranked match between different countries."}</p>}
-              </div>
+              <CountryRankings entries={displayedCountryLeaderboard} country={country} emptyMessage={leaderboardState === "loading" ? "Loading country ratings…" : leaderboardState === "unavailable" ? "Country ratings are unavailable right now." : "Country ratings appear after the first ranked match between different countries."} />
             </div>
           </section>
 
@@ -1150,49 +1189,36 @@ export default function CinemaLeague() {
       {screen === "queue" && (
         <section className="queue-screen">
           <span className="spinner" />
-          <span className="eyebrow dark-eyebrow">{selectedMode.name.toUpperCase()} · {friendCode ? "FRIEND INVITE" : "WORLDWIDE QUEUE"}</span>
           <h1>{friendCode ? "Invite a friend." : "Finding a rival."}</h1>
+          <div className="queue-details"><span><ModeIcon mode={mode} />{selectedMode.name}</span>{!friendCode && <span><UsersThreeIcon className="icon" weight="fill" aria-hidden="true" />Worldwide matchmaking</span>}</div>
           {friendCode ? <><p>Share this code or link. Your five-round unrated match begins when your friend joins.</p><div className="friend-code-card"><strong>{friendCode}</strong><div className="friend-share-actions"><button className="button button-dark" onClick={() => void copyLink(friendInviteLink, "Invite link copied.")}>Copy link</button><button className="button button-dark friend-share" onClick={() => void shareInvite()}>Share</button></div></div><a className="friend-share-link" href={friendInviteLink}>{friendInviteLink}</a></> : <p>Your five-question match begins as soon as an opponent is available.</p>}
-          <button className="button button-dark" onClick={cancelQueue}>Cancel search</button>
+          <button className="cancel-search" onClick={cancelQueue}>Cancel search</button>
         </section>
       )}
 
       {screen === "match" && activeQuestion && activeFilm && (
         <section className="game-screen">
-          <div className="game-topline">
-            <button className="back-button" onClick={replay}>← Leave match</button>
-            <span className="game-round">ROUND {String(roundIndex + 1).padStart(2, "0")} / 05</span>
-            <div className="game-audio-controls" role="group" aria-label="Game audio controls">
-              <button className={`game-audio-icon ${soundEffectsEnabled ? "audio-enabled" : ""}`} type="button" aria-label={soundEffectsEnabled ? "Mute sound effects" : "Turn sound effects on"} aria-pressed={soundEffectsEnabled} title={soundEffectsEnabled ? "Mute sound effects" : "Turn sound effects on"} onClick={() => setSoundEffectsEnabled((enabled) => !enabled)}><span aria-hidden="true">{soundEffectsEnabled ? "◖))" : "◖×"}</span></button>
-              <button className={`game-audio-icon ${musicPlaybackActive ? "audio-enabled" : ""}`} type="button" data-audio-toggle="music" aria-label={musicToggleLabel} aria-pressed={musicPlaybackActive} title={musicToggleLabel} disabled={!audioPreferencesLoaded} onClick={toggleMusic}><span aria-hidden="true">♫</span></button>
-              <button className="game-audio-icon audio-settings-trigger" type="button" aria-label={audioPanelOpen ? "Close audio settings" : "Open audio settings"} aria-expanded={audioPanelOpen} onClick={() => setAudioPanelOpen((open) => !open)}><span aria-hidden="true">⋯</span></button>
-              {audioPanelOpen && <div className="game-audio-popover" role="group" aria-label="Game audio settings">
-                <div className="game-audio-setting"><span>Sound effects</span><button type="button" onClick={() => setSoundEffectsEnabled((enabled) => !enabled)}>{soundEffectsEnabled ? "Turn sounds off" : "Turn sounds on"}</button></div>
-                <div className="game-audio-setting"><span>Background music</span><button type="button" data-audio-toggle="music" disabled={!audioPreferencesLoaded} onClick={toggleMusic}>{musicToggleLabel}</button></div>
-                <p className="game-audio-volume-note">Music 10% · sound effects full volume</p>
-              </div>}
-            </div>
-          </div>
           <div className="game-scorebar" aria-label={`${country}: ${correctCount} correct, ${score} points. ${opponent}: ${opponentCorrectCount} correct, ${opponentScore} points.`}>
-            <span className="score-player score-you"><CountryFlag country={country} className="game-flag" /><strong>YOU <small>{correctCount}/5</small></strong></span>
-            <strong className="score-points">{score} <small>PTS</small></strong>
-            <span className="game-score-vs">VS</span>
-            <strong className="score-points">{opponentScore} <small>PTS</small></strong>
-            <span className="score-player score-them"><strong><small>{opponentCorrectCount}/5</small> THEM</strong><CountryFlag country={opponent} className="game-flag" /></span>
+            <span className="score-player"><CountryFlag country={country} className="game-flag" /><strong>You</strong><RoundMarks results={finishedRounds.map((round) => round.you)} current={roundIndex} /></span>
+            <ScorePoints score={score} rivalScore={opponentScore} delay={yourScoreDelay} gained={visibleReview && visibleReview.you.correct} numberRef={yourScoreRef} />
+            <ScorePoints score={opponentScore} rivalScore={score} delay={visibleReview ? 450 : 0} gained={visibleReview && visibleReview.opponent.correct} />
+            <span className="score-player score-them"><RoundMarks results={finishedRounds.map((round) => round.opponent)} current={roundIndex} /><strong>{opponent}</strong><CountryFlag country={opponent} className="game-flag" /></span>
           </div>
-          <div className={`game-progress round-timer-track ${seconds <= 5 ? "round-timer-low" : ""}`} role="progressbar" aria-label="Time remaining to answer" aria-valuemin={0} aria-valuemax={ROUND_DURATION_SECONDS} aria-valuenow={seconds} aria-valuetext={`${seconds} seconds remaining`}><span style={{ width: `${Math.max(0, Math.min(100, seconds / ROUND_DURATION_SECONDS * 100))}%` }} /></div>
-          <p className="score-rule">CORRECT ANSWERS EARN 100–200 POINTS · FASTER ANSWERS EARN MORE</p>
-          <div className="game-question"><div className="question-copy"><span className="eyebrow dark-eyebrow">{(modes.find((item) => item.id === activeQuestion.mode)?.name ?? selectedMode.name).toUpperCase()} · FRAME {roundIndex + 1}</span><h1>{activeQuestion.prompt}</h1></div></div>
+          <div className={`game-progress round-timer-track ${seconds <= 5 ? "round-timer-low" : ""}`} role="progressbar" aria-label="Time remaining to answer" aria-valuemin={0} aria-valuemax={ROUND_DURATION_SECONDS} aria-valuenow={seconds} aria-valuetext={`${seconds} seconds remaining`}><span key={roundIndex} style={{ width: `${Math.max(0, Math.min(100, seconds / ROUND_DURATION_SECONDS * 100))}%` }} /></div>
+          <div className="game-question">
+            <span className="question-category" role="img" aria-label={modes.find((item) => item.id === activeQuestion.mode)?.name} title={modes.find((item) => item.id === activeQuestion.mode)?.name} key={`category-${roundIndex}`}><ModeIcon mode={activeQuestion.mode} /></span>
+            <h1>{activeQuestion.prompt}</h1>
+            {liveState?.deadlineAt && <PointsLeft deadlineAt={liveState.deadlineAt} stopped={selected !== null || Boolean(liveState.you?.answered) || visibleReview !== null} outcome={visibleReview && (visibleReview.you.correct ? "right" : "wrong")} pointsRef={pointsLeftRef} />}
+            {visibleReview?.you.correct && <FlyingPoints key={`points-${roundIndex}`} points={visibleReview.you.points} from={pointsLeftRef} to={yourScoreRef} />}
+          </div>
           <div className="question-answer-layout">
-            <div className="frame-stage">
+            <div className={`frame-stage ${visibleReview ? (visibleReview.you.correct ? "frame-hit" : "frame-miss") : ""}`}>
               <Image src={`https://image.tmdb.org/t/p/w1280${activeFilm.backdropPath}`} alt={`Film backdrop question ${roundIndex + 1}`} fill sizes="(max-width: 760px) 100vw, 65vw" priority unoptimized />
-              <div className="frame-overlay" />
+              {streak > 1 && <div className="answer-streak">{streak} in a row</div>}
             </div>
             <div className="answer-panel">
-              <p className="answer-keyboard-hint">Press 1–4 to choose an answer</p>
               <div className="answer-grid" aria-label="Answer choices">
                 {activeQuestion.options.map((option, index) => {
-                  const visibleReview = roundReview?.index === roundIndex ? roundReview : null;
                   const correctAnswer = visibleReview?.answerIndex === index;
                   const youPicked = visibleReview?.you.optionIndex === index;
                   const opponentPicked = visibleReview?.opponent.optionIndex === index;
@@ -1200,7 +1226,7 @@ export default function CinemaLeague() {
                   const answerClass = visibleReview ? (correctAnswer ? "answer-correct" : wrongAnswer ? (youPicked ? "answer-wrong" : "answer-opponent-wrong") : "") : selected === option ? "answer-selected" : "";
                   return <button key={`${liveMatchId}-${roundIndex}-${option}-${index}`} className={`answer-option ${answerClass}`} aria-pressed={selected === option} onClick={() => submitOption(option, index)} disabled={selected !== null || Boolean(liveState?.you?.answered)}>
                     <span className="option-letter" aria-hidden="true">{index + 1}</span><span>{option}</span>
-                    <span className="answer-player-flags">{correctAnswer && <span className="answer-correct-mark" title="Correct answer">✓</span>}{youPicked && <span title={`You (${country})`}><CountryFlag country={country} /></span>}{opponentPicked && <span title={`Rival (${opponent})`}><CountryFlag country={opponent} /></span>}</span>
+                    <span className="answer-player-flags">{correctAnswer && <span className="answer-correct-mark" title="Correct answer"><CheckIcon className="icon" weight="bold" aria-label="Correct answer" /></span>}{youPicked && <span title={`You (${country})`}><CountryFlag country={country} /></span>}{opponentPicked && <span title={`Rival (${opponent})`}><CountryFlag country={opponent} /></span>}</span>
                   </button>;
                 })}
               </div>
@@ -1211,36 +1237,38 @@ export default function CinemaLeague() {
 
       {screen === "result" && (
         <section className="result-screen">
-          <span className="eyebrow dark-eyebrow">END OF SCREENING</span>
+          {score > opponentScore && !liveState?.youForfeited && <Confetti />}
           <h1>{liveState?.forfeited ? (liveState.youForfeited ? <>You left<br />the match.</> : <>Your rival left.<br />You win.</>) : score > opponentScore ? <>A win<br />for your country.</> : score === opponentScore ? <>A draw<br />on the night.</> : <>The rival<br />takes this one.</>}</h1>
           <div className="result-score"><span><CountryFlag country={country} className="result-country-flag" />{country}</span><strong>{score} <i>—</i> {opponentScore}</strong><span><CountryFlag country={opponent} className="result-country-flag" />{opponent}</span></div>
           <p className="result-note">You got {correctCount} of 5 right and scored {score} speed points.{liveState?.forfeited && liveState.rated !== false && liveState.youForfeited ? " Leaving a ranked match counts as a loss." : ""}</p>
-          <p className="result-rating-note">{liveState?.rated === false ? "Friendly match · ratings unchanged." : liveState?.ratingReason === "pair_limit" ? "This match was completed while the old repeat-opponent rating limit was active, so ratings did not change." : liveState?.forfeited && liveState.youForfeited ? "Your Elo loss was doubled for leaving the match." : ratingChange ? `Your Elo: ${ratingChange.before} → ${ratingChange.after} (${ratingChange.delta > 0 ? "+" : ""}${ratingChange.delta}).` : "Your match rating has been recorded."}</p>
+          {liveState?.rated !== false && liveState?.ratingReason !== "pair_limit" && ratingChange
+            ? <RatingResult change={ratingChange} history={ratingHistory} leftMatch={liveState?.youForfeited === true} />
+            : <p className="result-rating-note">{liveState?.rated === false ? "Friendly match · ratings unchanged." : liveState?.ratingReason === "pair_limit" ? "This match was completed while the old repeat-opponent rating limit was active, so ratings did not change." : "Your match rating has been recorded."}</p>}
           {roundResults.length > 0 && <section className="result-rounds" aria-label="Round-by-round answers"><h2>Round-by-round answers</h2>{roundResults.map((review) => <RoundReviewCard key={review.index} review={review} youCountry={country} opponentCountry={opponent} />)}</section>}
           {(rematchState === "opponent" || rematchState === "waiting") && <p className="rematch-notice" role="status">{rematchProposalText}</p>}
           {categoryPickerOpen && resultModeEdited && <p className="rematch-draft">Selected {selectedMode.name}. Click Rematch to propose this category.</p>}
           <div className="result-actions">
             <button className="button button-dark" onClick={() => void requestRematch()} disabled={(rematchState === "waiting" && !categoryRematchUpdatePending) || rematchState === "unavailable"}>{rematchState === "unavailable" ? "Rematch unavailable" : rematchState === "waiting" && !categoryRematchUpdatePending ? "Waiting for rival…" : rematchState === "opponent" && !categoryRematchUpdatePending ? `Accept ${modes.find((item) => item.id === pendingRematchMode)?.name ?? selectedMode.name} rematch` : categoryRematchUpdatePending ? `Request ${selectedMode.name} rematch` : "Rematch"}</button>
-            <button className="button result-secondary" onClick={() => void startMatch()} disabled={isPairing}>{isPairing ? "Finding a rival…" : "Play another stranger"}</button>
-            <button className="button result-secondary" onClick={() => void changeCategory()} disabled={isPairing}>{categoryPickerOpen ? "Close categories" : "Change category"}</button>
-            <button className="button result-secondary" onClick={() => void shareResult()}>Share result</button>
-            <button className="button result-secondary" onClick={shareResultToX}>Share to X</button>
+            <button className="button" onClick={() => void startMatch()} disabled={isPairing}>{isPairing ? "Finding a rival…" : "Play another stranger"}</button>
+            <button className="button" onClick={() => void changeCategory()} disabled={isPairing}>{categoryPickerOpen ? "Close categories" : "Change category"}</button>
+            <button className="button share-ticket" onClick={() => void shareResult()}><ExportIcon className="icon" weight="bold" aria-hidden="true" />Share result</button>
+            <button className="button share-ticket" onClick={shareResultToX}><XLogoIcon className="icon" weight="bold" aria-hidden="true" />Share to X</button>
           </div>
-            {categoryPickerOpen && <section className="result-category-picker" aria-label="Choose a category for your rematch"><p>Choose a category, then request a rematch in that mode. Your rival must agree to the same category.</p><div className="result-category-grid">{modes.map((item) => <button key={item.id} className={`result-category-option ${mode === item.id ? "result-category-active" : ""}`} aria-pressed={mode === item.id} onClick={() => { void chooseResultCategory(item.id); trackAnalytics("mode_selected", { game_mode: item.id, selection_context: "rematch" }); }}><span aria-hidden="true">{item.emoji}</span><strong>{item.name}</strong><small>{item.descriptor}</small></button>)}</div></section>}
+            {categoryPickerOpen && <section className="result-category-picker" aria-label="Choose a category for your rematch"><p>Choose a category, then request a rematch in that mode. Your rival must agree to the same category.</p><div className="result-category-grid">{modes.map((item) => <button key={item.id} className="result-category-option" aria-pressed={mode === item.id} onClick={() => { void chooseResultCategory(item.id); trackAnalytics("mode_selected", { game_mode: item.id, selection_context: "rematch" }); }}><ModeIcon mode={item.id} /><strong>{item.name}</strong></button>)}</div></section>}
         </section>
       )}
 
-      {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
+      {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss message"><XIcon className="icon" weight="bold" aria-hidden="true" /></button></div>}
 
       <footer className="site-footer">
         <div className="footer-brand"><BrandMark /><span>Cinema League</span></div>
         <p>Film data and backdrops are provided by TMDB.<br />This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
         <nav className="footer-links" aria-label="Contact and legal">
           <a href="mailto:contact@drepram.com">Contact</a>
-          <a href="https://x.com/drepram" target="_blank" rel="noreferrer">X · @drepram ↗</a>
+          <a href="https://x.com/drepram" target="_blank" rel="noreferrer"><XLogoIcon className="icon" weight="bold" aria-label="X" /> @drepram</a>
           <Link href="/privacy">Privacy policy</Link>
           <Link href="/terms">Terms of use</Link>
-          <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">About TMDB ↗</a>
+          <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">About TMDB <ArrowUpRightIcon className="icon" weight="bold" aria-hidden="true" /></a>
         </nav>
       </footer>
     </main>

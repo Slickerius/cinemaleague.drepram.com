@@ -162,3 +162,5 @@ CREATE TABLE IF NOT EXISTS rating_events (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (match_id, scope, subject_id)
 );
+
+CREATE INDEX IF NOT EXISTS rating_events_subject_idx ON rating_events(subject_id, mode, created_at DESC);
