@@ -906,6 +906,21 @@ async function loadCategoryLeaders(db, name) {
   return leaders;
 }
 
+/**
+ * The matches that may name their player on a ranking: signed-in humans with enough games in that category,
+ * which is the rule of the public player leaderboard.
+ */
+async function rankableMatches(db, matches) {
+  const result = await db.query(
+    `SELECT r.player_id::text AS id, r.mode FROM player_ratings r JOIN players p ON p.id = r.player_id
+     WHERE r.player_id = ANY($1::uuid[]) AND r.games >= $2 AND NOT p.is_bot
+       AND EXISTS (SELECT 1 FROM google_identities g WHERE g.player_id = p.id)`,
+    [[...new Set(matches.map((match) => match.selfId))], MIN_LEADERBOARD_GAMES],
+  );
+  const allowed = new Set(result.rows.map((row) => `${row.id}:${row.mode}`));
+  return matches.filter((match) => allowed.has(`${match.selfId}:${match.mode}`));
+}
+
 function contributors(matches) {
   const byPlayer = new Map();
   for (const match of matches) {
@@ -953,7 +968,7 @@ export async function getCountryStats(pool, redis, { code, query }) {
         topPlayers: filters.mode === "all"
           ? { mode: "all", players: [], leaders: await loadCategoryLeaders(db, name) }
           : { mode: filters.mode, players: await loadTopPlayers(db, name, filters.mode), leaders: [] },
-        contributors: contributors(matches),
+        contributors: contributors(await rankableMatches(db, matches)),
         rankHistory: rankHistory(standings, name, 1, filters.range),
         byQuestionType: questionTypeAccuracy(rounds.byQuestionType).map((item) => ({
           ...item,

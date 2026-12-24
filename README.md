@@ -21,7 +21,7 @@ The app displays the TMDB attribution below the game. TMDB data and images remai
 
 ## Public statistics pages
 
-Player pages (`/player/<id>`, or `/player` for your own profile) and country pages (`/country/<code>`) are public and use generated handles. The home screen links to them from the "Your live stats" card and from each row of the country table. Player ids are removed from page addresses before events go to PostHog; tags in the Google Tag Manager container still see the full address.
+Player pages (`/player/<id>`, or `/player` for your own profile), country pages (`/country/<code>`) and the player leaderboard (`/leaderboard`) are public. Players appear under a generated handle, or a username if they signed in and chose one at `/account`. Only signed-in players with 5 or more games in a category are ranked. The home screen links to the stats pages from the "Your live stats" card and from each row of the country table. Player ids, countries and search text are removed from page addresses before events go to PostHog; tags in the Google Tag Manager container still see the full address.
 
 ## Google-linked profiles
 
@@ -43,7 +43,7 @@ pnpm build
 pnpm load-test
 ```
 
-The ramp tests the homepage, `/health`, and public leaderboards with up to 10,000 parallel workers. It uses synthetic device IDs and does not create players, matches, answers, or rating changes. The test stops early if network, 5xx, or rate-limit failures exceed 5%. Example larger run: `pnpm load-test --levels=1000,2500,5000,10000 --stage-seconds=8 --interval-ms=1000`.
+The ramp tests the homepage, `/health`, and public leaderboards with up to 10,000 parallel workers. It uses synthetic device IDs and does not create players, matches, answers, or rating changes. The test stops early if network, 5xx, or rate-limit failures exceed 5%. Example larger run: `pnpm load-test --levels=1000,2500,5000,10000 --stage-seconds=8 --interval-ms=1000`. Add `--stats` to include the public statistics routes.
 
 ## CI/CD
 

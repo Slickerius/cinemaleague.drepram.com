@@ -299,7 +299,12 @@ test("statistics against real PostgreSQL and Redis", { skip: databaseUrl ? false
     const chosen = await ok("/v1/countries/FR/stats?mode=mainstream");
     assert.equal(chosen.rankHistory[0].points.at(-1).rank, chosen.modes.find((item) => item.mode === "mainstream").rank);
     assert.deepEqual(chosen.topPlayers.players.map((entry) => entry.player.id), [alice.id]);
-    assert.equal(france.contributors[0].netRating, france.headToHead[0].netRating);
+    // A ranking names a player only with 5 games in the category, so contributors count just those categories.
+    const eligible = france.modes.filter((mode) => mode.games >= 5);
+    assert.equal(france.contributors.length, eligible.length ? 1 : 0);
+    assert.equal(france.contributors[0]?.matches ?? 0, eligible.reduce((sum, mode) => sum + mode.games, 0));
+    // Guests are never named on a ranking, however many games they have.
+    assert.deepEqual((await ok("/v1/countries/JP/stats")).contributors, []);
     const mainstream = france.modes.find((mode) => mode.mode === "mainstream");
     assert.equal(chosen.history.points.at(-1).rating, mainstream.rating);
     for (const item of france.byQuestionType) assert.ok(item.globalAnswered >= item.answered * 2 - 1 && item.globalCorrect >= item.correct);

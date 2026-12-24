@@ -105,7 +105,7 @@ Twenty-two background opponents are seeded across major ranking countries and re
 
 ## Public statistics
 
-Response shapes are defined in `src/lib/stats-types.ts` and built by `api/src/stats.mjs`. The six statistics routes are public, read-only and need no `X-Device-ID`; they never create or modify a player. Every profile, is public under a generated handle. Email, Google profile, device hashes and last-seen times are never returned.
+Response shapes are defined in `src/lib/stats-types.ts` and built by `api/src/stats.mjs`. The six statistics routes are public, read-only and need no `X-Device-ID`; they never create or modify a player. Every profile is public under a generated handle or chosen username. Email, Google profile, device hashes and last-seen times are never returned.
 
 - With `mode=all`, country and player stats pick no category: `history` is null, `histories` has one line per category played, and `topPlayers.leaders` holds the first-ranked player of each. Country `contributors` and a category's `topPlayers.players` run to 100 entries.
 - `rankHistory` lists, per category, the rank at the end of each UTC day since first ranked. `history.points[].opponent` and `highlights[].opponent` are players with a `guest` flag.
@@ -138,7 +138,7 @@ At most 3 statistics reads run at once, so live matches keep the rest of the Pos
 
 Per-address limits (IPv6 grouped by /64) use `CF-Connecting-IP`, or else the address Nginx appends to `X-Forwarded-For`. The Pages Function sets `X-Real-IP` to the visitor, which is what Cloudflare forwards as `CF-Connecting-IP` while both hostnames stay in one zone. If the API ever moves to another zone, every visitor arrives as `2a06:98c0:3600::103` and shares one bucket. A client that reaches the VPS origin directly can forge `CF-Connecting-IP`; restrict the origin to Cloudflare if that matters.
 
-Usernames replace the generated handle everywhere. Profile ranks and a country's top players count signed-in players only, matching `/v1/leaderboard/players`. Pages: `/leaderboard` and `/account`.
+Usernames replace the generated handle everywhere. Profile ranks and a country's `topPlayers` and `contributors` count signed-in humans only, matching `/v1/leaderboard/players`. `topPlayers` and `contributors` need 5 or more rated games in a category, and `contributors` adds up only the categories where the player has them. Pages: `/leaderboard` and `/account`.
 
 ## Bot countries
 

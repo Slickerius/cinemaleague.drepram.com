@@ -98,7 +98,7 @@ function Stats({ data, code, name, mode, range, onFilter }: { data: CountryStats
             <TopPlayers board={data.topPlayers} />
           </Section>
 
-          <Section flat title="Top contributors" description={`Rating each player won or lost for ${name}.`}>
+          <Section flat title="Top contributors" description={`Rating each player won or lost for ${name}. Signed in players with 5 or more games in a category.`}>
             <Contributors key={`${data.filters.mode}-${data.filters.range}`} rows={data.contributors} />
           </Section>
 
@@ -155,7 +155,7 @@ export default function CountryView({ code, name }: { code: string; name: string
   const state = useApi<CountryStats>(withQuery(`/v1/countries/${code}/stats`, { mode, range }));
 
   useEffect(() => {
-    trackAnalytics("country_stats_viewed", { country: code });
+    trackAnalytics("country_stats_viewed");
   }, [code]);
 
   // replaceState keeps useSearchParams in step without a navigation or a new history entry.

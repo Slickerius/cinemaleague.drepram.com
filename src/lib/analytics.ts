@@ -4,14 +4,19 @@ let initializedKey: string | null = null;
 
 export type AnalyticsProperties = Record<string, string | number | boolean>;
 
-/** Removes the player id from /player/<id> addresses, wherever an address appears in a value. */
-export function redactPlayerIds<T>(value: T): T {
+/**
+ * Removes player ids, countries and search text from addresses, wherever an address appears in a value.
+ * POSTHOG_DASHBOARD.md promises that none of them are sent.
+ */
+export function redactAddresses<T>(value: T): T {
   if (typeof value === "string") {
-    return value.replace(/(\/player\/)[^/?#]+/gi, "$1redacted") as T;
+    return value
+      .replace(/(\/(?:player|country)\/)[^/?#]+/gi, "$1redacted")
+      .replace(/([?&](?:country|opponent|player|q)=)[^&#]*/gi, "$1redacted") as T;
   }
-  if (Array.isArray(value)) return value.map(redactPlayerIds) as T;
+  if (Array.isArray(value)) return value.map(redactAddresses) as T;
   if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactPlayerIds(item)])) as T;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactAddresses(item)])) as T;
   }
   return value;
 }
@@ -20,9 +25,9 @@ function sanitizeEvent(event: CaptureResult | null): CaptureResult | null {
   if (!event) return event;
   return {
     ...event,
-    properties: redactPlayerIds(event.properties),
-    ...(event.$set && { $set: redactPlayerIds(event.$set) }),
-    ...(event.$set_once && { $set_once: redactPlayerIds(event.$set_once) }),
+    properties: redactAddresses(event.properties),
+    ...(event.$set && { $set: redactAddresses(event.$set) }),
+    ...(event.$set_once && { $set_once: redactAddresses(event.$set_once) }),
   };
 }
 
