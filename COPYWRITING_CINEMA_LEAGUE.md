@@ -1,12 +1,12 @@
 # Cinema League copy inventory
 
-Compiled from the current Cinema League UI, API responses, page metadata, and project documentation on 2026-12-22. Static copy is quoted verbatim where practical. Dynamic values are shown in square brackets. Film titles and answer choices are generated catalogue content, not UI copy, so they are not enumerated here.
+Compiled from the current Cinema League UI, API responses, page metadata, and project documentation on 2026-12-22; home entry points to the stats pages added 2026-12-23. Static copy is quoted verbatim where practical. Dynamic values are shown in square brackets. Film titles and answer choices are generated catalogue content, not UI copy, so they are not enumerated here.
 
 ## Brand and navigation
 
 - Brand: `Cinema League`
 - Brand link accessible name: `Cinema League home`
-- Home navigation: `Your stats`, `Country table`
+- Home navigation: `Your stats` (phone menu), `Leaderboard` menu with `Players` and `Countries`
 - The brand link is the way home from the queue and result screens.
 - Mobile menu accessible names: `Open navigation`, `Close navigation`
 
@@ -44,14 +44,36 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 - Stats heading: `Your live stats`
 - Stats: `[rating] Elo`, `[percent]% win rate`, `[wins]W [draws]D [losses]L`, `[average] of 5 answers right per game`
 - Stats, new player: `No games yet`, `Five questions in every game`
+- Day streak chip on the stats card (hidden with no running streak): flame and `[days]`; when today is still open also `Play today to keep it`
+- Chip accessible text: `[days]-day streak, today is done`, `[days]-day streak, play today to keep it`
 - Country table heading: `Country rankings`
 - Country table description: `[Mode] · Ranked by Elo`
 - Country table columns, below the first three places: `Rating`, `Games`
 - Your country, not in first place: `[points] to pass [flag of the next country]`
 - Your country, in first place: `[points] ahead of [flag of the second country]`
+- Stats card (the whole card is the link): no action label; the link is the `Your live stats` heading
+- Country and player places (the whole place is the link): no action label; accessible name `[name] stats`
+- Own country link, shown when your country is outside the listed rows: `Your country: [country]`
 - Country table loading: `Loading country ratings…`
 - Country table unavailable: `Country ratings are unavailable right now.`
 - Country table empty: `Country ratings appear after the first ranked match between different countries.`
+
+## Player page: streaks
+
+- Section heading: `Streaks`
+- Section tooltip: `Ranked matches only, across all categories and all time, whatever the filters say. A day counts with one ranked match [you|they] did not forfeit. Days are UTC days. A draw or loss ends a win streak; a wrong or timed-out answer ends an answer streak. A new match can take a few seconds to show.`
+- Cards: `Daily play`, `Wins in a row`, `Right answers in a row`; `[n] day(s)`, `[n] win(s) now`, `[n] answer(s) now`, `Best: [n]`
+- Day status, own page: `Done for today. The next day starts at [time].`, `Play a ranked match before [time] to keep it.`, `Play a ranked match to start a new streak.`, `Play a ranked match to start your first streak.`
+- Day status, another player: `Played today. The next day starts at [time] your time.`, `Not played today yet. The streak ends at [time] your time without a match.`, `No day streak running.`, `No day streak yet.`
+- Day marks: axis `[date]` and `Today`; tooltip `[date]` or `Today, [date]` with `[n] ranked match(es)`, `Played`, `No ranked match yet`, `No ranked match`
+- Milestones (3, 7, 14, 30, 50, 100, 365): `Next milestone: [n] days`, `[n] day(s) to go`, `Every milestone reached`
+- States: `Loading streaks…`, `Streaks could not be loaded.` with `Try again`
+
+## Public statistics notice (Terms and Privacy)
+
+- Privacy heading: `Public profiles and statistics`
+- Terms heading: `Public statistics`
+- Legal pages date: `Last updated: December 23, 2026`
 
 ## Queue and invite screen
 
@@ -90,6 +112,7 @@ A Bit of Everything and Hidden Gems use the original four question prompts per r
 - Rating change: `[after]` with an up or down arrow and `[points]`
 - Rating messages: `Your best rating yet`, `Climbing`, `Win the next one to get it back`, `No change this time`
 - Rating recorded fallback: `Your match rating has been recorded.`
+- Streak line, ranked matches only: `Day streak: [days] day(s)`, `[wins] wins in a row` (from 2 wins), joined with `·`
 - Friendly note: `Friendly match · ratings unchanged.`
 - Round review heading: `Round-by-round answers`
 - Review card template: `[Question prompt]`; `Correct answer: [answer] · Film: [title] ([year])`; then each player's flag and answer with `+[points]` and a check mark, or a cross. An unanswered question shows `Timed out`.

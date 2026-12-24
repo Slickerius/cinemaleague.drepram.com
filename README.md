@@ -19,6 +19,10 @@ The API reads `READ_ACCESS_TOKEN` first and `KEY` as a fallback. Redis cache-asi
 
 The app displays the TMDB attribution below the game. TMDB data and images remain subject to TMDB's terms and attribution requirements. The supplied image paths are preview material, not a license grant for commercial use.
 
+## Public statistics pages
+
+Player pages (`/player/<id>`, or `/player` for your own profile) and country pages (`/country/<code>`) are public and use generated handles. The home screen links to them from the "Your live stats" card and from each row of the country table. Player ids are removed from page addresses before events go to PostHog; tags in the Google Tag Manager container still see the full address.
+
 ## Google-linked profiles
 
 Players can continue as guests or sign in with Google to use the same player ratings and match history across devices. The API verifies Google OpenID Connect tokens and stores Google subject/email/profile metadata plus hashed, expiring session tokens. Configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` only in the API server's `.env` (mode `0600`), and set `GOOGLE_REDIRECT_URI=https://cinemaleague.drepram.com/v1/auth/google/callback`. In Google Cloud Console, add `https://cinemaleague.drepram.com` as an authorized origin and that callback URL as an authorized redirect URI. Restart the API with `pm2 restart cinenations-api --update-env` after configuring credentials. Without those values, the app keeps guest play available and displays Google sign-in as not configured.

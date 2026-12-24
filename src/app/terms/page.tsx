@@ -40,6 +40,12 @@ export default function TermsOfUsePage() {
         ],
       },
       {
+        heading: "Public statistics",
+        paragraphs: [
+          "Player and country statistics are public. By playing, you agree that your profile can be viewed under a generated handle, or a username you choose, by anyone, including anyone who has its link. A username must not impersonate anyone or be abusive; the service may change or remove one that does. This includes ranked statistics, match history with opponents, the countries in each match, the answers given, and matches played per day. Names, email addresses, and Google account data are not shown. The Privacy policy lists what appears on these pages.",
+        ],
+      },
+      {
         heading: "Friend invites and rematches",
         bullets: [
           "Friend matches are unranked and do not change player or country ratings.",
