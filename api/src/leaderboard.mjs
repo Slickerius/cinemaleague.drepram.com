@@ -19,12 +19,11 @@ async function rebuild(redis, pool, scope, mode) {
   return key;
 }
 
+/** Drops each changed board, so the next read rebuilds the full list from PostgreSQL. */
 export async function updateLeaderboardIndexes(redis, updates) {
-  for (const update of updates) {
-    const key = boardKey(update.scope, update.mode);
-    await redis.zAdd(key, [{ score: update.rating, value: update.subjectId }]);
-    await redis.expire(key, 60);
-    await redis.del(emptyKey(update.scope, update.mode));
+  for (const { scope, mode } of updates) {
+    await redis.del(boardKey(scope, mode));
+    await redis.del(emptyKey(scope, mode));
   }
 }
 
