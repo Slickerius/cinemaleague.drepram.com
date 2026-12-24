@@ -62,7 +62,7 @@ The API returns a player Elo row for each mode. Each row includes `recent`, the 
 - Deep-cuts difficulty uses Letterboxd viewer counts when present and falls back to TMDB vote counts, the audience-size metadata currently available in the checked-in catalogue source.
 - The server updates Redis sorted sets after the database commit. If that update fails, the next leaderboard request rebuilds its index from PostgreSQL.
 
-Sixteen background opponents are seeded across major ranking countries and regions. The bot manager selects them in randomized order, pairs waiting people with bots, and can keep up to 10 bot matches running in parallel. When the human queues are idle, it occasionally starts an unrated bot-vs-bot scrimmage. Bots answer from the same server-issued question state. Bot devices keep Elo for rated match calculations but are excluded from the public player table.
+Twenty-two background opponents are seeded across major ranking countries and regions. The bot manager selects them in randomized order, pairs waiting people with bots, and can keep up to 10 bot matches running in parallel. Bot country assignments are preserved from their seed records instead of being replaced by the VPS IP fallback. When the human queues are idle, the manager occasionally starts an unrated bot-vs-bot scrimmage. Bots answer from the same server-issued question state. Bot devices keep Elo for rated match calculations but are excluded from the public player table.
 
 ## API surface
 

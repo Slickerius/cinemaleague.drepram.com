@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import Script from "next/script";
 import "flag-icons/css/flag-icons.min.css";
 import PostHogInit from "@/components/posthog-init";
+import { SOCIAL_CARD_IMAGE } from "@/lib/site-metadata";
 import "./globals.css";
 import "./legal.css";
 
@@ -30,20 +31,20 @@ export const metadata: Metadata = {
   title: { default: "Cinema League — Which country knows cinema best?", template: "%s | Cinema League" },
   description: "Five film questions. One rival. Every answer counts for your country. Play a live worldwide cinema duel and climb the rankings.",
   alternates: { canonical: "/" },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  icons: { icon: "/icon.svg?v=cinema-globe-20261223", apple: "/icon.svg?v=cinema-globe-20261223" },
   openGraph: {
     type: "website",
     siteName: "Cinema League",
     url: "https://cinemaleague.drepram.com/",
     title: "Cinema League — Which country knows cinema best?",
     description: "Five film questions against a rival. Every answer counts for your country.",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
+    images: [{ url: SOCIAL_CARD_IMAGE, width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Cinema League — Which country knows cinema best?",
     description: "Five film questions. One rival. Every answer counts for your country.",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
+    images: [{ url: SOCIAL_CARD_IMAGE, width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
   },
 };
 

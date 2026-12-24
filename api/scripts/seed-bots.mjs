@@ -4,8 +4,9 @@ import { config } from "../src/config.mjs";
 
 const apiBase = process.env.BOT_API_BASE_URL ?? "http://127.0.0.1:4100";
 const countries = [
-  "United Kingdom", "Japan", "New Zealand", "Poland", "Singapore", "Switzerland", "China", "Spain",
-  "Australia", "Norway", "Serbia", "Netherlands", "France", "South Korea", "Indonesia", "United States",
+  "Australia", "Canada", "China", "Egypt", "France", "Germany", "India", "Indonesia", "Italy", "Japan",
+  "Netherlands", "New Zealand", "Norway", "Philippines", "Poland", "Serbia", "Singapore", "South Korea", "Spain",
+  "Switzerland", "United Kingdom", "United States",
 ];
 const pool = new Pool({ connectionString: config.databaseUrl });
 
@@ -20,7 +21,7 @@ try {
     });
     if (!response.ok) throw new Error(`Could not prepare bot for ${countryCode}: API returned ${response.status}`);
     const session = await response.json();
-    await pool.query("UPDATE players SET is_bot = true WHERE id = $1", [session.playerId]);
+    await pool.query("UPDATE players SET is_bot = true, country_code = $2 WHERE id = $1", [session.playerId, countryCode]);
     await pool.query(
       `INSERT INTO bot_devices (country_code, player_id, device_id) VALUES ($1, $2, $3)
        ON CONFLICT (country_code) DO UPDATE SET player_id = EXCLUDED.player_id, device_id = EXCLUDED.device_id`,

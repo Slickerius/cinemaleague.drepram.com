@@ -8,20 +8,23 @@ const lockKey = "tmdb:catalog:lock:v4";
 const letterboxdMap = JSON.parse(await readFile(new URL("../data/letterboxd-tmdb-map.json", import.meta.url), "utf8"));
 const imdbCountryOrigins = JSON.parse(await readFile(new URL("../data/imdb-country-origin.json", import.meta.url), "utf8"));
 const primaryCountryOverrides = new Map([
+  // IMDb lists China first for both titles, but both are United States films.
+  [325133, "United States"],
+  [400617, "United States"],
   // TMDB lists Turkey first for this Norwegian-led co-production, so do not treat array order as its answer.
   [1124566, "Norway"],
 ]);
 
 export function primaryCountryForMovie(movie) {
-  return imdbCountryOrigins[String(movie.id)] ?? primaryCountryOverrides.get(movie.id) ?? movie.production_countries?.[0]?.name ?? "Unknown country";
+  return primaryCountryOverrides.get(movie.id) ?? imdbCountryOrigins[String(movie.id)] ?? movie.production_countries?.[0]?.name ?? "Unknown country";
 }
 
 export function applyPrimaryCountryOverrides(catalog) {
-  if (!catalog?.films?.some((film) => imdbCountryOrigins[String(film.id)] || primaryCountryOverrides.has(film.id))) return catalog;
+  if (!catalog?.films?.some((film) => primaryCountryOverrides.has(film.id) || imdbCountryOrigins[String(film.id)])) return catalog;
   return {
     ...catalog,
     films: catalog.films.map((film) => {
-      const country = imdbCountryOrigins[String(film.id)] ?? primaryCountryOverrides.get(film.id);
+      const country = primaryCountryOverrides.get(film.id) ?? imdbCountryOrigins[String(film.id)];
       return country ? { ...film, country } : film;
     }),
   };

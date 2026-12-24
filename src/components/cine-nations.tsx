@@ -16,6 +16,7 @@ import RatingResult, { type RatingChange } from "@/components/rating-result";
 import { trackAnalytics } from "@/lib/analytics";
 import { modes, ROUND_DURATION_SECONDS, type BaseGameMode, type GameMode } from "@/lib/game";
 import { appendShareUrl, buildResultMessage as makeResultMessage } from "@/lib/share-copy";
+import { SOCIAL_CARD_SHARE_URL } from "@/lib/site-metadata";
 
 const MUSIC_VOLUME = 0.1;
 
@@ -881,7 +882,7 @@ export default function CinemaLeague() {
   };
 
   const shareResult = async () => {
-    const message = appendShareUrl(buildResultMessage(), `${window.location.origin}/`);
+    const message = appendShareUrl(buildResultMessage(), `${window.location.origin}${SOCIAL_CARD_SHARE_URL}`);
     if (navigator.share) {
       try {
         await navigator.share({ text: message });
@@ -896,7 +897,7 @@ export default function CinemaLeague() {
   };
 
   const shareResultToX = () => {
-    const message = appendShareUrl(buildResultMessage(), `${window.location.origin}/`);
+    const message = appendShareUrl(buildResultMessage(), `${window.location.origin}${SOCIAL_CARD_SHARE_URL}`);
     const url = new URL("https://twitter.com/intent/tweet");
     url.searchParams.set("text", message);
     trackAnalytics("result_shared", { destination: "x" });

@@ -17,12 +17,10 @@ export default async function OpenGraphImage() {
     <div style={{ width: 1200, height: 630, display: "flex", background: "radial-gradient(ellipse at 50% 0%, #39445e 0%, #252d40 46%, #171d2b 100%)" }}>
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 1064, height: 540, margin: "52px 68px 38px", color: "#f4f0df", fontFamily: "DM Sans" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 25, fontWeight: 700, letterSpacing: "-1px" }}>
-        <svg width="48" height="48" viewBox="0 0 40 40">
-          <rect x="4" y="4" width="32" height="32" rx="10" fill="none" stroke="#f4f0df" strokeWidth="1.6" />
-          <path d="M10 11h20l-2.2 5H7.8z" fill="none" stroke="#e9d268" strokeWidth="1.7" strokeLinejoin="round" />
-          <path d="m14 11-2 5m9-5-2 5m9-5-2 5" stroke="#e9d268" strokeWidth="1.3" />
-          <circle cx="20" cy="24" r="8" fill="none" stroke="#f4f0df" strokeWidth="1.5" />
-          <path d="M12 24h16M20 16c-2.4 2.2-3.5 4.9-3.5 8s1.1 5.8 3.5 8m0-16c2.4 2.2 3.5 4.9 3.5 8s-1.1 5.8-3.5 8" fill="none" stroke="#f4f0df" strokeWidth="1.2" />
+        <svg width="48" height="48" viewBox="0 0 256 256">
+          <path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM184,56h32V72H184ZM72,200H40V184H72ZM72,72H40V56H72Zm48,128H88V184h32Zm0-128H88V56h32Zm48,128H136V184h32Zm0-128H136V56h32Zm48,128H184V184h32v16Z" fill="#f4f0df" />
+          <circle cx="128" cy="128" r="44" fill="#e9d268" stroke="#252d40" strokeWidth="4" />
+          <path transform="translate(73.856 73.856) scale(.423)" d="M216,128a87.62,87.62,0,0,1-6.4,32.94l-44.7-27.49a15.92,15.92,0,0,0-6.24-2.23l-22.82-3.08a16.11,16.11,0,0,0-16,7.86h-8.72l-3.8-7.86a15.91,15.91,0,0,0-11-8.67l-8-1.73L96.14,104h16.71a16.06,16.06,0,0,0,7.73-2l12.25-6.76a16.62,16.62,0,0,0,3-2.14l26.91-24.34A15.93,15.93,0,0,0,166,49.1l-.36-.65A88.11,88.11,0,0,1,216,128ZM40,128a87.53,87.53,0,0,1,8.54-37.8l11.34,30.27a16,16,0,0,0,11.62,10l21.43,4.61L96.74,143a16.09,16.09,0,0,0,14.4,9h1.48l-7.23,16.23a16,16,0,0,0,2.86,17.37l.14.14L128,205.94l-1.94,10A88.11,88.11,0,0,1,40,128Z" fill="#252d40" />
         </svg>
         <span>Cinema League</span>
       </div>

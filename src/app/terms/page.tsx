@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/legal-page";
+import { SOCIAL_CARD_IMAGE } from "@/lib/site-metadata";
 
 export const metadata: Metadata = {
   title: "Terms of use",
@@ -9,13 +10,13 @@ export const metadata: Metadata = {
     type: "article",
     title: "Terms of use | Cinema League",
     description: "Rules for Cinema League play, ranked matches, friend invites, country detection, and ratings.",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
+    images: [{ url: SOCIAL_CARD_IMAGE, width: 1200, height: 630, alt: "Cinema League — a worldwide country-vs-country film quiz" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Terms of use | Cinema League",
     description: "Rules for Cinema League play, ranked matches, friend invites, country detection, and ratings.",
-    images: ["/opengraph-image"],
+    images: [SOCIAL_CARD_IMAGE],
   },
 };
 

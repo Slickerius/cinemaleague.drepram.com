@@ -75,7 +75,10 @@ async function ensurePlayer(deviceId, countryCode) {
     `INSERT INTO players (id, device_id_hash, country_code)
      VALUES ($1, $2, COALESCE($3, 'Indonesia'))
      ON CONFLICT (device_id_hash) DO UPDATE
-       SET last_seen_at = now(), country_code = COALESCE($3, players.country_code)
+       SET last_seen_at = now(), country_code = CASE
+         WHEN players.is_bot THEN players.country_code
+         ELSE COALESCE($3, players.country_code)
+       END
      RETURNING id, country_code, created_at`,
     [id, deviceHash, countryCode ?? null],
   );
