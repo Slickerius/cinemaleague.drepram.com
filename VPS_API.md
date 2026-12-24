@@ -108,6 +108,7 @@ Twenty-two background opponents are seeded across major ranking countries and re
 Response shapes are defined in `src/lib/stats-types.ts` and built by `api/src/stats.mjs`. The six statistics routes are public, read-only and need no `X-Device-ID`; they never create or modify a player. Every profile is public under a generated handle or chosen username. Email, Google profile, device hashes and last-seen times are never returned.
 
 - With `mode=all`, country and player stats pick no category: `history` is null, `histories` has one line per category played, and `topPlayers.leaders` holds the first-ranked player of each. Country `contributors` and a category's `topPlayers.players` run to 100 entries.
+- Page figures add up at most the newest 50,000 matches of a player or country. Match lists and their totals cover every match.
 - `rankHistory` lists, per category, the rank at the end of each UTC day since first ranked. `history.points[].opponent` and `highlights[].opponent` are players with a `guest` flag.
 - `mode` is `all` (default) or a game mode; `range` is `7d`, `30d`, `90d` or `all` (default). `opponent` is an ISO alpha-2 country code. `limit` defaults to 20 and is capped at 100. `page` starts at 1 and goes up to 2000; every response carries `total`, `page` and `pageSize`.
 - Invalid values return 400. An unknown player, country or match returns 404. A match that is active, or that the player was not in, also returns 404.
@@ -134,7 +135,7 @@ Response shapes are defined in `src/lib/stats-types.ts` and built by `api/src/st
 - `answers` follows match completion, then round. A wrong or timed-out revealed round ends the run. Rounds left unrevealed by a forfeit are ignored.
 - The match history is cached for 20 seconds; `playedToday`, `current`, `days` and `resetsAt` are computed from the server clock on every request.
 
-At most 3 statistics reads run at once, so live matches keep the rest of the PostgreSQL pool. Up to 50 more wait; beyond that, or when one statement takes over 8 seconds, the route returns 503 `stats_busy`.
+At most 3 statistics reads, the player board included, run at once, so live matches keep the rest of the PostgreSQL pool. Up to 50 more wait; beyond that, or when one statement takes over 8 seconds, the route returns 503 `stats_busy`.
 
 Per-address limits (IPv6 grouped by /64) use `CF-Connecting-IP`, or else the address Nginx appends to `X-Forwarded-For`. The Pages Function sets `X-Real-IP` to the visitor, which is what Cloudflare forwards as `CF-Connecting-IP` while both hostnames stay in one zone. If the API ever moves to another zone, every visitor arrives as `2a06:98c0:3600::103` and shares one bucket. A client that reaches the VPS origin directly can forge `CF-Connecting-IP`; restrict the origin to Cloudflare if that matters.
 

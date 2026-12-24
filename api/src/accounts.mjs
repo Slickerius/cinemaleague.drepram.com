@@ -61,7 +61,7 @@ const ranked = `FROM player_ratings r
  * One page of the public player leaderboard. `country` narrows the board, and ranks count within it.
  * `search` only hides rows, so a found player keeps their real place.
  */
-export async function getPlayerBoard(pool, { mode, page = 1, search = "", country = null, playerId, toRef, toCountry, handleOf }) {
+export async function getPlayerBoard(db, { mode, page = 1, search = "", country = null, playerId, toRef, toCountry, handleOf }) {
   const number = Number(page);
   if (!Number.isInteger(number) || number < 1 || number > MAX_PAGE) throw fail(400, "invalid_page", `Page must be a whole number from 1 to ${MAX_PAGE}.`);
   if (typeof search !== "string" || search.trim().length > MAX_SEARCH) throw fail(400, "invalid_search", `Search with at most ${MAX_SEARCH} characters.`);
@@ -77,19 +77,18 @@ export async function getPlayerBoard(pool, { mode, page = 1, search = "", countr
   // Generated handles are not stored, so players without a username are matched here.
   let handleMatches = [];
   if (needle) {
-    const unnamed = await pool.query(`${board} SELECT player_id FROM board WHERE username IS NULL`, values);
+    const unnamed = await db.query(`${board} SELECT player_id FROM board WHERE username IS NULL`, values);
     handleMatches = unnamed.rows.map((row) => row.player_id).filter((id) => handleOf(id).toLowerCase().includes(needle));
   }
   const matching = needle ? `WHERE strpos(lower(username), $4) > 0 OR player_id = ANY($5::uuid[])` : "";
   const searchValues = needle ? [...values, needle, handleMatches] : values;
   const next = searchValues.length + 1;
 
-  const [counts, rows, own, countries] = await Promise.all([
-    pool.query(`${board} SELECT count(*)::int AS players, (SELECT count(*)::int FROM board ${matching}) AS total FROM board`, searchValues),
-    pool.query(`${board} SELECT * FROM board ${matching} ORDER BY rank LIMIT $${next} OFFSET $${next + 1}`, [...searchValues, LEADERBOARD_PAGE, (number - 1) * LEADERBOARD_PAGE]),
-    playerId ? pool.query(`${board} SELECT * FROM board WHERE player_id = $4`, [...values, playerId]) : null,
-    pool.query(`SELECT p.country_code AS name, count(*)::int AS players ${ranked} GROUP BY p.country_code`, [mode, MIN_LEADERBOARD_GAMES]),
-  ]);
+  // One after another: the caller passes a single connection.
+  const counts = await db.query(`${board} SELECT count(*)::int AS players, (SELECT count(*)::int FROM board ${matching}) AS total FROM board`, searchValues);
+  const rows = await db.query(`${board} SELECT * FROM board ${matching} ORDER BY rank LIMIT $${next} OFFSET $${next + 1}`, [...searchValues, LEADERBOARD_PAGE, (number - 1) * LEADERBOARD_PAGE]);
+  const own = playerId ? await db.query(`${board} SELECT * FROM board WHERE player_id = $4`, [...values, playerId]) : null;
+  const countries = await db.query(`SELECT p.country_code AS name, count(*)::int AS players ${ranked} GROUP BY p.country_code`, [mode, MIN_LEADERBOARD_GAMES]);
   const entry = (row) => ({ rank: row.rank, player: toRef(row), rating: row.rating, matches: row.games, wins: row.wins, draws: row.draws, losses: row.losses });
   return {
     mode,

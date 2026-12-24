@@ -20,7 +20,7 @@ import { getAccount, getPlayerBoard, setUsername } from "./accounts.mjs";
 import { countryFromRequestIp, countryNames, countryRefFromName } from "./countries.mjs";
 import { canonicalDomain, canonicalRedirectForRequest } from "./domain-routing.mjs";
 import { clientAddress } from "./client-address.mjs";
-import { getCountryMatches, getCountryStats, getPlayerMatch, getPlayerMatches, getPlayerStats, getPlayerStreaks, playerHandle, playerRef, readCountry } from "./stats.mjs";
+import { getCountryMatches, getCountryStats, getPlayerMatch, getPlayerMatches, getPlayerStats, getPlayerStreaks, playerHandle, playerRef, readCountry, readSnapshot } from "./stats.mjs";
 import { clearGoogleSessionCookie, googleProfileFromPayload, googleSessionCookie, googleSessionCookieName, googleSessionTtlSeconds, readCookie } from "./google-auth.mjs";
 
 const app = Fastify({ logger: true, trustProxy: true, bodyLimit: 24 * 1024 });
@@ -657,7 +657,7 @@ app.get("/v1/leaderboard", async (request) => {
 
 // Public read-only statistics: no device ID, and no player is created or modified.
 const publicStats = { config: { publicStats: true } };
-app.get("/v1/leaderboard/players", publicStats, (request) => getPlayerBoard(pool, {
+app.get("/v1/leaderboard/players", publicStats, (request) => readSnapshot(pool, (db) => getPlayerBoard(db, {
   mode: checkMode(request.query.mode ?? "mixed"),
   page: request.query.page,
   search: request.query.q,
@@ -666,7 +666,7 @@ app.get("/v1/leaderboard/players", publicStats, (request) => getPlayerBoard(pool
   toCountry: countryRefFromName,
   handleOf: playerHandle,
   toRef: (row) => playerRef(row.player_id, row.country_code, row.username),
-}));
+})));
 app.get("/v1/players/:playerId/stats", publicStats, (request) => getPlayerStats(pool, redis, { playerId: request.params.playerId, query: request.query }));
 app.get("/v1/players/:playerId/streaks", publicStats, (request) => getPlayerStreaks(pool, redis, { playerId: request.params.playerId }));
 app.get("/v1/players/:playerId/matches", publicStats, (request) => getPlayerMatches(pool, { playerId: request.params.playerId, query: request.query }));
@@ -1030,6 +1030,8 @@ app.post("/v1/matches/:id/answers", async (request) => {
 
 app.setNotFoundHandler(async (request, reply) => {
   if (request.method !== "GET" && request.method !== "HEAD") return reply.code(404).send({ error: "not_found" });
+  // The site sends /v1 back to this API, so forwarding an unknown API path would loop.
+  if (/^\/+v1(?:[/?#]|$)/i.test(request.raw.url ?? "")) return reply.code(404).send({ error: "not_found" });
   try {
     const upstreamUrl = new URL(request.raw.url ?? "/", config.frontendOrigin);
     const upstream = await fetch(upstreamUrl, {

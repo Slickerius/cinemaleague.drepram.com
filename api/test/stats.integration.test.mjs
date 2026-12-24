@@ -234,6 +234,15 @@ test("statistics against real PostgreSQL and Redis", { skip: databaseUrl ? false
     assert.equal(typeof countryPage.total, "number");
   });
 
+  await t.test("the match limit keeps the newest matches, oldest first", async () => {
+    const { loadMatches, playerSubject } = await import("../src/stats.mjs");
+    const filters = { mode: "all", range: "all" };
+    const all = await loadMatches(pool, playerSubject, alice.id, filters);
+    const newest = await loadMatches(pool, playerSubject, alice.id, filters, 3);
+    assert.ok(all.length > 3);
+    assert.deepEqual(newest.map((match) => match.id), all.slice(-3).map((match) => match.id));
+  });
+
   await t.test("mode and range filters", async () => {
     const week = await ok(`${playerPath}/stats?range=7d`);
     assert.deepEqual([week.record.matches, week.record.wins, week.record.losses, week.record.unratedMatches], [2, 1, 1, 1]);

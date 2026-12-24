@@ -22,6 +22,9 @@ const MAX_MATCH_PAGE = 2000;
 // How far down a country's player lists go; the page shows them ten at a time.
 const MAX_LISTED_PLAYERS = 100;
 const MAX_HISTORY_POINTS = 500;
+// The most matches one page adds up, newest first. Loading every match of a busy country would
+// exhaust the API's memory limit.
+export const MAX_AGGREGATED_MATCHES = 50_000;
 const START_RATING = { player: 1200, country: 1500 };
 const STREAK_DAYS_SHOWN = 14;
 const DAY_MS = 86_400_000;
@@ -141,7 +144,7 @@ function filterClauses(params, { mode, range }) {
   return clauses;
 }
 
-const playerSubject = (ref) => ({ scope: "player", ref, sideA: `m.player_a_id = ${ref}::uuid`, sideB: `m.player_b_id = ${ref}::uuid`, extra: [] });
+export const playerSubject = (ref) => ({ scope: "player", ref, sideA: `m.player_a_id = ${ref}::uuid`, sideB: `m.player_b_id = ${ref}::uuid`, extra: [] });
 const countrySubject = (ref) => ({ scope: "country", ref, sideA: `m.country_a = ${ref}::text`, sideB: `m.country_b = ${ref}::text`, extra: ["m.rated", "m.country_a <> m.country_b"] });
 
 const completed = ["m.status = 'completed'", "m.completed_at IS NOT NULL"];
@@ -232,11 +235,12 @@ function matchSummary(match) {
 }
 
 /** Every filtered match of a subject, oldest first. */
-async function loadMatches(db, makeSubject, subjectValue, filters) {
+export async function loadMatches(db, makeSubject, subjectValue, filters, limit = MAX_AGGREGATED_MATCHES) {
   const params = parameters();
   const subject = makeSubject(params.add(subjectValue));
   const where = [...completed, ...subject.extra, `(${subject.sideA} OR ${subject.sideB})`, ...filterClauses(params, filters)];
-  const base = `SELECT ${matchColumns}, (${subject.sideA}) AS is_a FROM matches m WHERE ${where.join(" AND ")}`;
+  const base = `SELECT ${matchColumns}, (${subject.sideA}) AS is_a FROM matches m WHERE ${where.join(" AND ")}
+    ORDER BY m.completed_at DESC, m.id DESC LIMIT ${params.add(limit)}`;
   const sql = `SELECT d.*, early.early_a, early.early_b FROM (${detailSql(base, subject)}) d
     LEFT JOIN LATERAL (
       SELECT sum(points) FILTER (WHERE player_id = d.player_a_id) AS early_a, sum(points) FILTER (WHERE player_id = d.player_b_id) AS early_b
@@ -688,7 +692,7 @@ async function withSlot(pool, work) {
 }
 
 /** Runs all reads of one response against the same snapshot, with a time limit per statement. */
-function readSnapshot(pool, work) {
+export function readSnapshot(pool, work) {
   return withSlot(pool, async () => {
     const client = await pool.connect();
     try {
@@ -796,17 +800,19 @@ async function loadStreakMatches(db, playerId) {
   const params = parameters();
   const subject = playerSubject(params.add(playerId));
   const where = [...completed, "m.rated"].join(" AND ");
+  // The limit keeps the newest matches. They are still returned oldest first.
+  const limit = params.add(MAX_AGGREGATED_MATCHES);
   // One branch per side lets each use its own index.
   const sql = `SELECT u.*, ARRAY(
       SELECT COALESCE(a.is_correct, false) FROM generate_series(1, u.resolved) n
       LEFT JOIN match_answers a ON a.match_id = u.id AND a.round_index = n - 1 AND a.player_id = ${subject.ref}::uuid
       ORDER BY n
     ) AS answers
-    FROM (
+    FROM (SELECT * FROM (
       SELECT ${matchColumns}, ${resolvedRounds} AS resolved, true AS is_a FROM matches m WHERE ${subject.sideA} AND ${where}
       UNION ALL
       SELECT ${matchColumns}, ${resolvedRounds} AS resolved, false AS is_a FROM matches m WHERE ${subject.sideB} AND NOT (${subject.sideA}) AND ${where}
-    ) u
+    ) played ORDER BY completed_at DESC, id DESC LIMIT ${limit}) u
     ORDER BY u.completed_at, u.id`;
   return (await db.query(sql, params.values)).rows.map((row) => ({ ...perspective(row), answers: row.answers }));
 }
